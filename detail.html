@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作品详情 - 童画世界</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-pink-100 via-yellow-50 to-blue-100 min-h-screen font-cute">
+    <nav class="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b-4 border-candy-pink">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <a href="index.html" class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-candy-pink to-sunny-yellow rounded-full flex items-center justify-center shadow-lg">
+                        <span class="text-xl">🎨</span>
+                    </div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-candy-pink to-sunny-yellow bg-clip-text text-transparent">
+                        童画世界
+                    </h1>
+                </a>
+                <a href="index.html" class="flex items-center gap-2 px-4 py-2 rounded-full bg-candy-pink/20 hover:bg-candy-pink/40 transition-colors">
+                    <span>←</span>
+                    <span>返回首页</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto px-4 py-8">
+        <div id="artworkDetail" class="bg-white rounded-3xl shadow-xl overflow-hidden">
+        </div>
+
+        <section class="mt-12">
+            <h2 class="text-2xl font-bold text-grape-purple mb-6 flex items-center gap-2">
+                <span>🌟</span>
+                相关作品推荐
+            </h2>
+            <div id="relatedArtworks" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white/80 backdrop-blur-md border-t-4 border-sky-blue py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-grape-purple">🎨 用色彩记录童年的美好时光 🌈</p>
+        </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initDetailPage();
+        });
+    </script>
+</body>
+</html>

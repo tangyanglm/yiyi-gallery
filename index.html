@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一铱的绘画世界 - 儿童绘画作品展示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-pink-100 via-yellow-50 to-blue-100 min-h-screen font-cute">
+    <nav class="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b-4 border-candy-pink">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <a href="index.html" class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-gradient-to-br from-candy-pink to-sunny-yellow rounded-full flex items-center justify-center shadow-lg transform hover:rotate-12 transition-transform">
+                        <span class="text-2xl">🎨</span>
+                    </div>
+                    <h1 class="text-2xl md:text-3xl font-bold bg-gradient-to-r from-candy-pink via-coral-orange to-sunny-yellow bg-clip-text text-transparent">
+                        一铱的绘画世界
+                    </h1>
+                </a>
+                
+                <div class="flex-1 max-w-xl">
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="搜索作品或绘本..." 
+                            class="w-full px-5 py-3 pl-12 rounded-full border-3 border-sunny-yellow bg-white/90 focus:border-candy-pink focus:ring-4 focus:ring-candy-pink/20 outline-none transition-all shadow-md">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-xl">🔍</span>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <a href="artworks.html" class="nav-link flex items-center gap-2 px-4 py-2 rounded-full bg-candy-pink/20 hover:bg-candy-pink/40 transition-colors">
+                        <span>🎨</span>
+                        <span class="hidden sm:inline">作品专区</span>
+                    </a>
+                    <a href="picture-books.html" class="nav-link flex items-center gap-2 px-4 py-2 rounded-full bg-sky-blue/20 hover:bg-sky-blue/40 transition-colors">
+                        <span>📚</span>
+                        <span class="hidden sm:inline">绘本专区</span>
+                    </a>
+                    <a href="about.html" class="nav-link flex items-center gap-2 px-4 py-2 rounded-full bg-grape-purple/20 hover:bg-grape-purple/40 transition-colors">
+                        <span>👤</span>
+                        <span class="hidden sm:inline">关于我</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 pb-12">
+        <!-- 作品展示区域 -->
+        <section class="mb-12">
+            <div class="flex items-center justify-between mb-6 mt-4">
+                <h2 class="text-2xl font-bold text-grape-purple flex items-center gap-2">
+                    <span>🎨</span>
+                    精选作品
+                </h2>
+                <a href="artworks.html" class="px-4 py-2 bg-candy-pink/20 hover:bg-candy-pink/40 rounded-full transition-colors text-sm font-medium">
+                    查看全部 →
+                </a>
+            </div>
+            <div id="featuredArtworks" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            </div>
+        </section>
+
+        <!-- 绘本展示区域 -->
+        <section>
+            <div class="flex items-center justify-between mb-6 mt-4">
+                <h2 class="text-2xl font-bold text-grape-purple flex items-center gap-2">
+                    <span>📚</span>
+                    精选绘本
+                </h2>
+                <a href="picture-books.html" class="px-4 py-2 bg-sky-blue/20 hover:bg-sky-blue/40 rounded-full transition-colors text-sm font-medium">
+                    查看全部 →
+                </a>
+            </div>
+            <div id="featuredBooks" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white/80 backdrop-blur-md border-t-4 border-sky-blue py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-grape-purple">🎨 用色彩记录童年的美好时光 🌈</p>
+            <p class="text-sm text-gray-500 mt-2">© 2024 一铱的绘画世界 - 小小艺术家的创作天地</p>
+        </div>
+    </footer>
+
+    <a href="admin.html" class="fixed bottom-4 right-4 w-10 h-10 bg-gray-300 hover:bg-gray-400 rounded-full flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity" title="管理入口">
+        ⚙️
+    </a>
+
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initHomePage();
+        });
+    </script>
+</body>
+</html>

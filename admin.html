@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 一铱的绘画世界</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-gray-100 to-gray-200 min-h-screen font-cute">
+    <nav class="bg-white shadow-lg sticky top-0 z-50 border-b-4 border-gray-400">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-gray-500 to-gray-700 rounded-full flex items-center justify-center shadow-lg">
+                        <span class="text-xl">⚙️</span>
+                    </div>
+                    <h1 class="text-xl font-bold text-gray-700">管理后台</h1>
+                </div>
+                <a href="index.html" class="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+                    <span>←</span>
+                    <span>返回首页</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-4xl mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <a href="admin-artworks.html" class="group">
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all">
+                    <div class="bg-gradient-to-r from-candy-pink to-coral-orange p-8 text-center">
+                        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-4xl">🎨</span>
+                        </div>
+                        <h2 class="text-2xl font-bold text-white">作品管理</h2>
+                        <p class="text-white/80 mt-2">添加、编辑、删除绘画作品</p>
+                    </div>
+                    <div class="p-6 text-center">
+                        <span class="text-candy-pink font-bold group-hover:underline">进入管理 →</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="admin-books.html" class="group">
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all">
+                    <div class="bg-gradient-to-r from-sky-blue to-ocean-blue p-8 text-center">
+                        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-4xl">📚</span>
+                        </div>
+                        <h2 class="text-2xl font-bold text-white">绘本管理</h2>
+                        <p class="text-white/80 mt-2">添加、编辑、删除绘本故事</p>
+                    </div>
+                    <div class="p-6 text-center">
+                        <span class="text-sky-blue font-bold group-hover:underline">进入管理 →</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="mt-12 bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div class="bg-gradient-to-r from-grape-purple to-candy-pink p-6">
+                <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span>📊</span>
+                    数据概览
+                </h2>
+            </div>
+            
+            <div class="p-6">
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="text-center p-6 bg-gradient-to-br from-candy-pink/10 to-coral-orange/10 rounded-2xl">
+                        <div class="text-4xl font-bold text-candy-pink" id="artworkCount">0</div>
+                        <div class="text-gray-600 mt-2">绘画作品</div>
+                    </div>
+                    <div class="text-center p-6 bg-gradient-to-br from-sky-blue/10 to-ocean-blue/10 rounded-2xl">
+                        <div class="text-4xl font-bold text-sky-blue" id="bookCount">0</div>
+                        <div class="text-gray-600 mt-2">绘本故事</div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 pt-6 border-t border-gray-200 flex flex-wrap gap-4 justify-center">
+                    <button id="clearAllData" class="px-6 py-2 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors">
+                        🗑️ 清除所有数据
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-grape-purple text-white rounded-full shadow-lg transform translate-y-20 opacity-0 transition-all z-50">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initAdminDashboard();
+        });
+    </script>
+</body>
+</html>

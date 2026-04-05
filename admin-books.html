@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>绘本管理 - 一铱的绘画世界</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-gray-100 to-gray-200 min-h-screen font-cute">
+    <nav class="bg-white shadow-lg sticky top-0 z-50 border-b-4 border-sky-blue">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <a href="admin.html" class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-gradient-to-br from-sky-blue to-ocean-blue rounded-full flex items-center justify-center shadow-lg">
+                            <span class="text-xl">📚</span>
+                        </div>
+                        <h1 class="text-xl font-bold text-gray-700">绘本管理</h1>
+                    </a>
+                </div>
+                <a href="index.html" class="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+                    <span>←</span>
+                    <span>返回首页</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 py-8">
+        <div class="flex flex-col md:flex-row gap-4 mb-8">
+            <div class="flex-1">
+                <div class="relative">
+                    <input type="text" id="bookSearch" placeholder="搜索绘本标题或简介..." 
+                        class="w-full px-5 py-3 pl-12 rounded-full border-3 border-sky-blue bg-white focus:border-sky-blue focus:ring-4 focus:ring-sky-blue/20 outline-none transition-all shadow-md">
+                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-xl">🔍</span>
+                </div>
+            </div>
+            <button id="addNewBookBtn" class="flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-sky-blue to-ocean-blue text-white rounded-full font-bold shadow-lg hover:shadow-xl transition-all">
+                <span>+</span>
+                <span>添加新绘本</span>
+            </button>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div class="bg-gradient-to-r from-sky-blue to-ocean-blue p-6">
+                <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span>📋</span>
+                    绘本列表
+                </h2>
+            </div>
+            
+            <div id="booksList" class="p-6">
+            </div>
+        </div>
+    </main>
+
+    <div id="editBookModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[95vh] overflow-y-auto">
+            <div class="bg-gradient-to-r from-sky-blue to-ocean-blue p-6">
+                <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span>✏️</span>
+                    编辑绘本
+                </h2>
+            </div>
+            
+            <form id="editBookForm" class="p-6 space-y-6">
+                <input type="hidden" id="editBookId">
+                
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📝 绘本标题
+                    </label>
+                    <input type="text" id="editBookTitle" required
+                        class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-sky-blue outline-none transition-all"
+                        placeholder="给绘本起个名字吧...">
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                    📖 绘本简介
+                    </label>
+                    <textarea id="editBookDescription" rows="3"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-sky-blue outline-none transition-all resize-none"
+                        placeholder="简单介绍一下这个绘本..."></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        🏷️ 标签（多选）
+                    </label>
+                    <div id="editBookTagCheckboxes" class="flex flex-wrap gap-2">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📷 绘本封面
+                    </label>
+                    <div class="border-3 border-dashed border-gray-300 rounded-2xl p-6 text-center hover:border-sky-blue transition-colors cursor-pointer" id="editBookCoverDropZone">
+                        <input type="file" id="editBookCoverInput" accept="image/*" class="hidden">
+                        <div id="editBookCoverPreview">
+                            <img id="editBookCoverImg" class="max-h-48 mx-auto rounded-xl shadow-md">
+                            <button type="button" id="editRemoveBookCover" class="mt-4 px-4 py-2 bg-red-100 text-red-600 rounded-full hover:bg-red-200 transition-colors">
+                                移除封面
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📄 绘本页面
+                    </label>
+                    <div class="mb-4">
+                        <div class="border-3 border-dashed border-gray-300 rounded-2xl p-4 text-center hover:border-sky-blue transition-colors cursor-pointer" id="editAddPageDropZone">
+                            <input type="file" id="editAddPageInput" accept="image/*" multiple class="hidden">
+                            <div id="editAddPagePlaceholder">
+                                <span class="text-3xl">📄</span>
+                                <p class="text-gray-500 text-sm mt-2">点击或拖拽添加新页面</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="editBookPagesPreview" class="space-y-4">
+                        <p class="text-sm text-gray-500">页面预览（拖拽调整顺序，点击删除）</p>
+                        <div id="editBookPagesList" class="space-y-4">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="button" id="cancelEditBook" class="flex-1 py-3 bg-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-300 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 py-3 bg-gradient-to-r from-sky-blue to-ocean-blue text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all">
+                        ✨ 保存修改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="addBookModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[95vh] overflow-y-auto">
+            <div class="bg-gradient-to-r from-sky-blue to-ocean-blue p-6">
+                <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span>📚</span>
+                    添加新绘本
+                </h2>
+            </div>
+            
+            <form id="addBookForm" class="p-6 space-y-6">
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📝 绘本标题
+                    </label>
+                    <input type="text" id="addBookTitle" required
+                        class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-sky-blue outline-none transition-all"
+                        placeholder="给绘本起个名字吧...">
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📖 绘本简介
+                    </label>
+                    <textarea id="addBookDescription" rows="3"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-sky-blue outline-none transition-all resize-none"
+                        placeholder="简单介绍一下这个绘本..."></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        🏷️ 标签（多选）
+                    </label>
+                    <div id="addBookTagCheckboxes" class="flex flex-wrap gap-2">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📷 绘本封面
+                    </label>
+                    <div class="border-3 border-dashed border-gray-300 rounded-2xl p-6 text-center hover:border-sky-blue transition-colors cursor-pointer" id="addBookCoverDropZone">
+                        <input type="file" id="addBookCoverInput" accept="image/*" class="hidden">
+                        <div id="addBookCoverPlaceholder" class="py-8">
+                            <span class="text-5xl mb-4 block">📷</span>
+                            <p class="text-gray-500">点击或拖拽上传封面</p>
+                        </div>
+                        <div id="addBookCoverPreview" class="hidden">
+                            <img id="addBookCoverImg" class="max-h-48 mx-auto rounded-xl shadow-md">
+                            <button type="button" id="addRemoveBookCover" class="mt-4 px-4 py-2 bg-red-100 text-red-600 rounded-full hover:bg-red-200 transition-colors">
+                                移除封面
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-lg font-bold text-gray-700 mb-2">
+                        📄 绘本页面
+                    </label>
+                    <div class="border-3 border-dashed border-gray-300 rounded-2xl p-4 text-center hover:border-sky-blue transition-colors cursor-pointer" id="addBookPagesDropZone">
+                        <input type="file" id="addBookPagesInput" accept="image/*" multiple class="hidden">
+                        <div id="addBookPagesPlaceholder">
+                            <span class="text-3xl">📄</span>
+                            <p class="text-gray-500 text-sm mt-2">点击或拖拽添加页面（可多选）</p>
+                        </div>
+                    </div>
+                    <div id="addBookPagesPreview" class="space-y-4 mt-4 hidden">
+                        <p class="text-sm text-gray-500">页面预览（拖拽调整顺序，点击删除）</p>
+                        <div id="addBookPagesList" class="space-y-4">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="button" id="cancelAddBook" class="flex-1 py-3 bg-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-300 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 py-3 bg-gradient-to-r from-sky-blue to-ocean-blue text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all">
+                        ✨ 保存绘本
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-grape-purple text-white rounded-full shadow-lg transform translate-y-20 opacity-0 transition-all z-50">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initBooksAdmin();
+        });
+    </script>
+</body>
+</html>

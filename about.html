@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关于我 - 一铱的绘画世界</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-purple-100 via-pink-50 to-yellow-100 min-h-screen font-cute">
+    <nav class="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b-4 border-grape-purple">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <a href="index.html" class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-grape-purple to-candy-pink rounded-full flex items-center justify-center shadow-lg">
+                        <span class="text-xl">👤</span>
+                    </div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-grape-purple to-candy-pink bg-clip-text text-transparent">
+                        关于我
+                    </h1>
+                </a>
+                <a href="index.html" class="flex items-center gap-2 px-4 py-2 rounded-full bg-grape-purple/20 hover:bg-grape-purple/40 transition-colors">
+                    <span>←</span>
+                    <span>返回首页</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-4xl mx-auto px-4 py-12">
+        <div class="bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div class="bg-gradient-to-r from-candy-pink via-sunny-yellow to-sky-blue p-1">
+                <div class="bg-white rounded-t-3xl">
+                    <div class="flex flex-col items-center py-12 px-6">
+                        <div class="relative">
+                            <div class="w-40 h-40 rounded-full bg-gradient-to-br from-candy-pink to-sunny-yellow p-1 shadow-xl">
+                                <div id="avatarContainer" class="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
+                                    <span class="text-6xl">👧</span>
+                                </div>
+                            </div>
+                            <div class="absolute -bottom-2 -right-2 w-12 h-12 bg-sky-blue rounded-full flex items-center justify-center shadow-lg animate-bounce">
+                                <span class="text-2xl">🎨</span>
+                            </div>
+                        </div>
+                        
+                        <h1 id="authorName" class="text-3xl font-bold text-grape-purple mt-6">小画家</h1>
+                        <p id="authorTitle" class="text-lg text-gray-500 mt-2">热爱绘画的小朋友</p>
+                        
+                        <div class="flex flex-wrap justify-center gap-3 mt-6">
+                            <span class="px-4 py-2 bg-candy-pink/20 rounded-full text-candy-pink font-medium">🎨 绘画</span>
+                            <span class="px-4 py-2 bg-sky-blue/20 rounded-full text-sky-blue font-medium">🌈 创意</span>
+                            <span class="px-4 py-2 bg-sunny-yellow/20 rounded-full text-sunny-yellow font-medium">✨ 想象力</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-8">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-bold text-grape-purple mb-4 flex items-center gap-2">
+                        <span>📝</span>
+                        自我介绍
+                    </h2>
+                    <div id="authorBio" class="text-gray-600 leading-relaxed text-lg">
+                        <p>大家好！我是一个热爱画画的小朋友。</p>
+                        <p class="mt-3">我喜欢用画笔记录生活中的美好瞬间，用色彩表达我的想象和梦想。每一幅画都是我心中的一个小故事。</p>
+                        <p class="mt-3">希望你们喜欢我的作品！</p>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h2 class="text-2xl font-bold text-grape-purple mb-4 flex items-center gap-2">
+                        <span>🏆</span>
+                        我的成就
+                    </h2>
+                    <div id="achievements" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-gradient-to-r from-sunny-yellow/20 to-candy-pink/20 rounded-2xl p-4 flex items-center gap-4">
+                            <span class="text-4xl">🥇</span>
+                            <div>
+                                <p class="font-bold text-grape-purple">校园绘画比赛</p>
+                                <p class="text-sm text-gray-500">一等奖</p>
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-r from-sky-blue/20 to-ocean-blue/20 rounded-2xl p-4 flex items-center gap-4">
+                            <span class="text-4xl">🎨</span>
+                            <div>
+                                <p class="font-bold text-grape-purple">创意美术展</p>
+                                <p class="text-sm text-gray-500">优秀作品奖</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-2xl font-bold text-grape-purple mb-4 flex items-center gap-2">
+                        <span>📬</span>
+                        联系我
+                    </h2>
+                    <div id="contactInfo" class="space-y-4">
+                        <div class="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl hover:bg-gray-100 transition-colors">
+                            <span class="text-2xl">📧</span>
+                            <div>
+                                <p class="text-sm text-gray-500">邮箱</p>
+                                <p class="font-medium text-grape-purple">hello@example.com</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <h3 class="text-lg font-bold text-grape-purple mb-3">社交媒体</h3>
+                        <div id="socialLinks" class="flex flex-wrap gap-3">
+                            <a href="#" class="flex items-center gap-2 px-4 py-2 bg-candy-pink/20 hover:bg-candy-pink/40 rounded-full transition-colors">
+                                <span>📷</span>
+                                <span>Instagram</span>
+                            </a>
+                            <a href="#" class="flex items-center gap-2 px-4 py-2 bg-sky-blue/20 hover:bg-sky-blue/40 rounded-full transition-colors">
+                                <span>🐦</span>
+                                <span>Twitter</span>
+                            </a>
+                            <a href="#" class="flex items-center gap-2 px-4 py-2 bg-grape-purple/20 hover:bg-grape-purple/40 rounded-full transition-colors">
+                                <span>📺</span>
+                                <span>YouTube</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-white/80 backdrop-blur-md border-t-4 border-candy-pink py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-grape-purple">💖 感谢你的关注和支持！ 💖</p>
+        </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initAboutPage();
+        });
+    </script>
+</body>
+</html>
