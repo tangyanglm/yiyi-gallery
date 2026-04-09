@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>标签管理 - 一铱的绘画世界</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'candy-pink': '#FF6B9D',
+                        'sunny-yellow': '#FFD93D',
+                        'sky-blue': '#6BCB77',
+                        'grape-purple': '#9B59B6',
+                        'ocean-blue': '#3498DB',
+                        'coral-orange': '#FF8C42',
+                    },
+                    fontFamily: {
+                        'cute': ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-gray-100 to-gray-200 min-h-screen font-cute">
+    <nav class="bg-white shadow-lg sticky top-0 z-50 border-b-4 border-grape-purple">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <a href="admin.html" class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-gradient-to-br from-grape-purple to-ocean-blue rounded-full flex items-center justify-center shadow-lg">
+                            <span class="text-xl">🏷️</span>
+                        </div>
+                        <h1 class="text-xl font-bold text-gray-700">标签管理</h1>
+                    </a>
+                </div>
+                <a href="admin.html" class="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+                    <span>←</span>
+                    <span>返回后台</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 py-8">
+        <div class="grid md:grid-cols-2 gap-8">
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden">
+                <div class="bg-gradient-to-r from-candy-pink to-coral-orange p-6">
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                        <span>🎨</span>
+                        作品标签
+                    </h2>
+                </div>
+                
+                <div class="p-6">
+                    <div class="flex gap-3 mb-6">
+                        <input type="text" id="newArtworkTagName" placeholder="输入新标签名称" 
+                            class="flex-1 px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-candy-pink outline-none transition-all">
+                        <button id="addArtworkTagBtn" class="px-6 py-2 bg-gradient-to-r from-candy-pink to-coral-orange text-white rounded-xl font-bold hover:opacity-90 transition-opacity">
+                            添加
+                        </button>
+                    </div>
+                    
+                    <div id="artworkTagsList" class="space-y-3">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden">
+                <div class="bg-gradient-to-r from-sky-blue to-ocean-blue p-6">
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                        <span>📚</span>
+                        绘本标签
+                    </h2>
+                </div>
+                
+                <div class="p-6">
+                    <div class="flex gap-3 mb-6">
+                        <input type="text" id="newBookTagName" placeholder="输入新标签名称" 
+                            class="flex-1 px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-sky-blue outline-none transition-all">
+                        <button id="addBookTagBtn" class="px-6 py-2 bg-gradient-to-r from-sky-blue to-ocean-blue text-white rounded-xl font-bold hover:opacity-90 transition-opacity">
+                            添加
+                        </button>
+                    </div>
+                    
+                    <div id="bookTagsList" class="space-y-3">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-grape-purple text-white rounded-full shadow-lg transform translate-y-20 opacity-0 transition-all z-50">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const TAG_COLORS = [
+            'bg-candy-pink',
+            'bg-sunny-yellow',
+            'bg-sky-blue',
+            'bg-grape-purple',
+            'bg-ocean-blue',
+            'bg-coral-orange'
+        ];
+        
+        async function loadTags(type) {
+            try {
+                const { data: tags } = await ApiService.getTags(type);
+                return tags || [];
+            } catch (error) {
+                console.error('API调用失败:', error);
+                // 降级到localStorage
+                const key = type === 'artwork' ? 'artworkTags' : 'bookTags';
+                const stored = localStorage.getItem(key);
+                if (stored) {
+                    try {
+                        return JSON.parse(stored);
+                    } catch (e) {
+                        console.error('解析标签失败:', e);
+                    }
+                }
+            }
+            
+            return type === 'artwork' ? getDefaultArtworkTags() : getDefaultBookTags();
+        }
+        
+        async function saveTags(type, tags) {
+            try {
+                const result = await ApiService.updateTags(type, tags);
+                return result.success;
+            } catch (error) {
+                console.error('API调用失败:', error);
+                // 降级到localStorage
+                const key = type === 'artwork' ? 'artworkTags' : 'bookTags';
+                localStorage.setItem(key, JSON.stringify(tags));
+                return true;
+            }
+            return false;
+        }
+        
+        async function addTag(type) {
+            const inputId = type === 'artwork' ? 'newArtworkTagName' : 'newBookTagName';
+            const input = document.getElementById(inputId);
+            const name = input.value.trim();
+            
+            if (!name) {
+                showToast('请输入标签名称');
+                return;
+            }
+            try {
+                const result = await ApiService.addTag(type, { name });
+                if (result.success) {
+                    input.value = '';
+                    await renderTags();
+                    showToast('标签添加成功');
+                } else {
+                    showToast('添加失败: ' + result.error);
+                }
+            } catch (error) {
+                console.error('API调用失败:', error);
+                showToast('网络错误，请重试');
+            }
+        }
+        
+        async function deleteTag(tagId, type) {
+            if (!confirm('确定要删除这个标签吗？')) return;
+            try {
+                const result = await ApiService.deleteTag(type, { id: tagId });
+                if (result.success) {
+                    await renderTags();
+                    showToast('标签已删除');
+                } else {
+                    showToast('删除失败: ' + result.error);
+                }
+            } catch (error) {
+                console.error('API调用失败:', error);
+                showToast('网络错误，请重试');
+            }
+        }
+        
+        async function renderTags() {
+            const artworkTags = await loadTags('artwork');
+            const bookTags = await loadTags('book');
+            
+            renderTagList('artworkTagsList', artworkTags, 'artwork');
+            renderTagList('bookTagsList', bookTags, 'book');
+        }
+        
+        function renderTagList(containerId, tags, type) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            
+            if (tags.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">暂无标签</p>';
+                return;
+            }
+            
+            container.innerHTML = tags.map(tag => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <span class="w-4 h-4 ${tag.color} rounded-full"></span>
+                        <span class="font-medium">${tag.name}</span>
+                    </div>
+                    <button onclick="deleteTag('${tag.id}', '${type}')" 
+                        class="px-3 py-1 text-sm bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors">
+                        删除
+                    </button>
+                </div>
+            `).join('');
+        }
+        
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            toastMessage.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTags();
+            
+            document.getElementById('addArtworkTagBtn').addEventListener('click', () => addTag('artwork'));
+            document.getElementById('addBookTagBtn').addEventListener('click', () => addTag('book'));
+            
+            document.getElementById('newArtworkTagName').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addTag('artwork');
+            });
+            document.getElementById('newBookTagName').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addTag('book');
+            });
+        });
+    </script>
+</body>
+</html>

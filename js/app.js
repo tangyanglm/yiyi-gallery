@@ -3,17 +3,138 @@ const itemsPerPage = 8;
 let selectedTags = [];
 let searchQuery = '';
 
-function initHomePage() {
-    renderFeaturedArtworks();
-    renderFeaturedBooks();
+let isSaving = false;
+
+// 标签颜色映射函数
+function getTagColor(tagId) {
+    const colors = [
+        'bg-candy-pink',
+        'bg-sunny-yellow',
+        'bg-sky-blue',
+        'bg-grape-purple',
+        'bg-ocean-blue',
+        'bg-coral-orange'
+    ];
+    // 根据tagId的哈希值选择颜色，确保相同的tagId总是对应相同的颜色
+    const hash = tagId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    return colors[hash % colors.length];
+}
+
+// 获取标签名称函数
+async function getTagName(tagId) {
+    try {
+        // 尝试从API获取所有标签
+        const {data: tags} = await ApiService.getTags('all');
+        // 处理返回的格式，当type为'all'时，返回的是一个对象
+        let allTags = [];
+        if (tags && typeof tags === 'object') {
+            if (tags.artwork && Array.isArray(tags.artwork)) {
+                allTags = allTags.concat(tags.artwork);
+            }
+            if (tags.book && Array.isArray(tags.book)) {
+                allTags = allTags.concat(tags.book);
+            }
+        } else if (Array.isArray(tags)) {
+            allTags = tags;
+        }
+        const tag = allTags.find(t => t.id === tagId);
+        if (tag) return tag.name;
+    } catch (error) {
+        console.error('获取标签失败:', error);
+    }
+    
+    // 如果都失败了，返回tagId
+    return tagId;
+}
+
+// 获取标签列表函数
+async function getTags(type) {
+    try {
+        const result = await ApiService.getTags(type);
+        return result;
+    } catch (error) {
+        console.error('获取标签失败:', error);
+        return {data: []};
+    }
+}
+
+// API基础URL
+const API_BASE = 'http://127.0.0.1:8787/api';
+
+// 全局变量
+let addBookCoverUrl = '';
+let addBookCoverFile = null;
+let addBookPages = [];
+let addBookPageFiles = [];
+let addDraggedPageItem = null;
+let editArtworkImageUrl = '';
+let addArtworkImageUrl = '';
+let addArtworkFile = null;
+
+function getOptimizedImageUrl(url) {
+    return url;
+}
+
+function showToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed top-4 right-4 bg-grape-purple text-white px-4 py-2 rounded-lg shadow-lg z-50 animate-fade-in';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.classList.add('animate-fade-out');
+        setTimeout(() => {
+            document.body.removeChild(toast);
+        }, 300);
+    }, 2000);
+}
+
+// 添加CSS动画
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeOut {
+        from { opacity: 1; transform: translateY(0); }
+        to { opacity: 0; transform: translateY(-10px); }
+    }
+    .animate-fade-in {
+        animation: fadeIn 0.3s ease-out;
+    }
+    .animate-fade-out {
+        animation: fadeOut 0.3s ease-in;
+    }
+`;
+document.head.appendChild(style);
+
+function setSavingState(button, saving) {
+    if (!button) return;
+    
+    if (saving) {
+        button.disabled = true;
+        button.dataset.originalText = button.innerHTML;
+        button.innerHTML = '<span class="inline-flex items-center gap-2"><svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>保存中...</span>';
+    } else {
+        button.disabled = false;
+        button.innerHTML = button.dataset.originalText || '保存';
+    }
+}
+
+async function initHomePage() {
+    await renderFeaturedArtworks();
+    await renderFeaturedBooks();
     setupHomeSearch();
 }
 
-function renderFeaturedArtworks(searchQuery = '') {
+async function renderFeaturedArtworks(searchQuery = '') {
     const container = document.getElementById('featuredArtworks');
     if (!container) return;
     
-    let artworks = Storage.getArtworks();
+    console.log('renderFeaturedArtworks called, searchQuery:', searchQuery);
+    let {data: artworks} = await ApiService.getImages('artwork');
+    console.log('Artworks from ApiService.getImages():', artworks);
     
     // 如果有搜索查询，过滤作品
     if (searchQuery) {
@@ -38,18 +159,20 @@ function renderFeaturedArtworks(searchQuery = '') {
         return;
     }
     
-    artworks.forEach((artwork, index) => {
-        const card = createArtworkCard(artwork, index);
+    // 异步渲染卡片
+    for (let i = 0; i < artworks.length; i++) {
+        const card = await createArtworkCard(artworks[i], i);
         container.appendChild(card);
-    });
+    }
 }
 
-function renderFeaturedBooks(searchQuery = '') {
+async function renderFeaturedBooks(searchQuery = '') {
     const container = document.getElementById('featuredBooks');
     if (!container) return;
     
-    let books = Storage.getBooks();
+    let {data: books} = await ApiService.getImages('book');
     
+
     // 如果有搜索查询，过滤绘本
     if (searchQuery) {
         books = books.filter(book => 
@@ -73,10 +196,11 @@ function renderFeaturedBooks(searchQuery = '') {
         return;
     }
     
-    books.forEach((book, index) => {
-        const card = createBookCard(book, index);
+    // 异步渲染卡片
+    for (let i = 0; i < books.length; i++) {
+        const card = await createBookCard(books[i], i);
         container.appendChild(card);
-    });
+    }
 }
 
 function setupHomeSearch() {
@@ -107,37 +231,53 @@ function filterArtworks(artworks) {
     });
 }
 
-function renderArtworks() {
+async function renderArtworks() {
     const container = document.getElementById('artworksGrid');
     const noResults = document.getElementById('artworkNoResults');
     const pagination = document.getElementById('artworkPagination');
+    console.log('Container:', container);
+    console.log('No results:', noResults);
+    console.log('Pagination:', pagination);
     if (!container) return;
     
-    const allArtworks = Storage.getArtworks();
-    const artworks = filterArtworks(allArtworks);
+    // 从API获取作品数据
+    let {data: artworks} = await ApiService.getImages('artwork');
+    console.log('Artworks from ApiService.getImages():', artworks);
+
+    
+    // 应用搜索和标签过滤
+    artworks = filterArtworks(artworks);
+    console.log('Filtered artworks:', artworks);
     
     container.innerHTML = '';
     
+    // 计算总页数（无论是否有数据）
+    const totalPages = Math.ceil(artworks.length / artworkItemsPerPage);
+    
     if (artworks.length === 0) {
         if (noResults) noResults.classList.remove('hidden');
-        if (pagination) pagination.innerHTML = '';
-        return;
+    } else {
+        if (noResults) noResults.classList.add('hidden');
+        
+        console.log('Total pages:', totalPages);
+        console.log('Current page:', artworkCurrentPage);
+        console.log('Items per page:', artworkItemsPerPage);
+        const startIndex = (artworkCurrentPage - 1) * artworkItemsPerPage;
+        const endIndex = artworkCurrentPage * artworkItemsPerPage;
+        const artworksToShow = artworks.slice(startIndex, endIndex);
+        
+        // 异步渲染卡片
+        for (let i = 0; i < artworksToShow.length; i++) {
+            const card = await createArtworkCard(artworksToShow[i], startIndex + i);
+            container.appendChild(card);
+        }
     }
     
-    if (noResults) noResults.classList.add('hidden');
-    
-    const totalPages = Math.ceil(artworks.length / artworkItemsPerPage);
-    const startIndex = (artworkCurrentPage - 1) * artworkItemsPerPage;
-    const endIndex = artworkCurrentPage * artworkItemsPerPage;
-    const artworksToShow = artworks.slice(startIndex, endIndex);
-    
-    artworksToShow.forEach((artwork, index) => {
-        const card = createArtworkCard(artwork, startIndex + index);
-        container.appendChild(card);
-    });
-    
-    // 渲染分页
+    // 渲染分页（无论是否有数据都显示）
     if (pagination) {
+        console.log('Rendering pagination...');
+        console.log('Pagination element:', pagination);
+        console.log('Total pages:', totalPages);
         renderPagination(pagination, artworkCurrentPage, totalPages, (page) => {
             artworkCurrentPage = page;
             renderArtworks();
@@ -147,15 +287,35 @@ function renderArtworks() {
 }
 
 function renderPagination(container, currentPage, totalPages, onPageChange) {
-    if (totalPages <= 1) {
-        container.innerHTML = '';
+    console.log('renderPagination called:', {
+        container: container ? container.id : 'null',
+        currentPage,
+        totalPages,
+        onPageChange: typeof onPageChange
+    });
+    
+    if (!container) {
+        console.error('Pagination container is null or undefined');
         return;
     }
     
+    // 确保totalPages至少为1
+    totalPages = Math.max(1, totalPages);
+    currentPage = Math.max(1, Math.min(currentPage, totalPages));
+    
+    // 根据容器ID选择主题色
+    let primaryColor = 'candy-pink';
+    let secondaryColor = 'grape-purple';
+    if (container.id === 'bookPagination') {
+        primaryColor = 'sky-blue';
+        secondaryColor = 'ocean-blue';
+    }
+    
+    // 渲染完整的分页栏
     let html = '<div class="flex items-center justify-center gap-2">';
     
     // 上一页按钮
-    html += `<button class="px-4 py-2 rounded-full ${currentPage === 1 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-candy-pink/20 text-grape-purple hover:bg-candy-pink/40'} transition-colors" ${currentPage === 1 ? 'disabled' : ''} data-page="${currentPage - 1}">
+    html += `<button class="px-4 py-2 rounded-full ${currentPage === 1 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-${primaryColor}/20 text-${secondaryColor} hover:bg-${primaryColor}/40'} transition-colors" ${currentPage === 1 ? 'disabled' : ''} data-page="${currentPage - 1}">
         ← 上一页
     </button>`;
     
@@ -169,7 +329,7 @@ function renderPagination(container, currentPage, totalPages, onPageChange) {
     }
     
     if (startPage > 1) {
-        html += `<button class="w-10 h-10 rounded-full bg-candy-pink/20 text-grape-purple hover:bg-candy-pink/40 transition-colors" data-page="1">1</button>`;
+        html += `<button class="w-10 h-10 rounded-full bg-${primaryColor}/20 text-${secondaryColor} hover:bg-${primaryColor}/40 transition-colors" data-page="1">1</button>`;
         if (startPage > 2) {
             html += '<span class="text-gray-400">...</span>';
         }
@@ -177,9 +337,9 @@ function renderPagination(container, currentPage, totalPages, onPageChange) {
     
     for (let i = startPage; i <= endPage; i++) {
         if (i === currentPage) {
-            html += `<button class="w-10 h-10 rounded-full bg-candy-pink text-white">${i}</button>`;
+            html += `<button class="w-10 h-10 rounded-full bg-${primaryColor} text-white">${i}</button>`;
         } else {
-            html += `<button class="w-10 h-10 rounded-full bg-candy-pink/20 text-grape-purple hover:bg-candy-pink/40 transition-colors" data-page="${i}">${i}</button>`;
+            html += `<button class="w-10 h-10 rounded-full bg-${primaryColor}/20 text-${secondaryColor} hover:bg-${primaryColor}/40 transition-colors" data-page="${i}">${i}</button>`;
         }
     }
     
@@ -187,11 +347,11 @@ function renderPagination(container, currentPage, totalPages, onPageChange) {
         if (endPage < totalPages - 1) {
             html += '<span class="text-gray-400">...</span>';
         }
-        html += `<button class="w-10 h-10 rounded-full bg-candy-pink/20 text-grape-purple hover:bg-candy-pink/40 transition-colors" data-page="${totalPages}">${totalPages}</button>`;
+        html += `<button class="w-10 h-10 rounded-full bg-${primaryColor}/20 text-${secondaryColor} hover:bg-${primaryColor}/40 transition-colors" data-page="${totalPages}">${totalPages}</button>`;
     }
     
     // 下一页按钮
-    html += `<button class="px-4 py-2 rounded-full ${currentPage === totalPages ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-candy-pink/20 text-grape-purple hover:bg-candy-pink/40'} transition-colors" ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">
+    html += `<button class="px-4 py-2 rounded-full ${currentPage === totalPages ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-${primaryColor}/20 text-${secondaryColor} hover:bg-${primaryColor}/40'} transition-colors" ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">
         下一页 →
     </button>`;
     
@@ -200,6 +360,7 @@ function renderPagination(container, currentPage, totalPages, onPageChange) {
     // 显示页码信息
     html += `<p class="text-center text-gray-500 mt-4">第 ${currentPage} 页，共 ${totalPages} 页</p>`;
     
+    console.log('Pagination HTML:', html);
     container.innerHTML = html;
     
     // 绑定点击事件
@@ -211,27 +372,36 @@ function renderPagination(container, currentPage, totalPages, onPageChange) {
             }
         });
     });
+    
+    console.log('Pagination rendered successfully');
 }
 
-function createArtworkCard(artwork, index) {
-    const card = document.createElement('div');
-    card.className = 'artwork-card bg-white rounded-2xl overflow-hidden card-shadow fade-in';
+async function createArtworkCard(artwork, index) {
+    const card = document.createElement('a');
+    card.href = `detail.html?id=${artwork.id}`;
+    card.className = 'block artwork-card bg-white rounded-2xl overflow-hidden card-shadow fade-in';
     card.style.animationDelay = `${index * 0.1}s`;
     
-    const tagsHtml = artwork.tags.map(tagId => {
+    // 生成标签HTML
+    let tagsHtml = '';
+    for (const tagId of artwork.tags) {
         const color = getTagColor(tagId);
-        const name = getTagName(tagId);
-        return `<span class="px-2 py-1 ${color} text-white text-xs rounded-full">${name}</span>`;
-    }).join('');
+        const name = await getTagName(tagId);
+        tagsHtml += `<a href="artworks.html?tag=${tagId}" class="px-2 py-1 ${color} text-white text-xs rounded-full hover:underline" onclick="event.stopPropagation(); event.preventDefault(); window.location.href='artworks.html?tag=${tagId}';">${name}</a>`;
+    }
+    
+    // 生成日期
+    const date = artwork.date || (artwork.uploadTime ? new Date(artwork.uploadTime).toISOString().split('T')[0] : '');
     
     card.innerHTML = `
         <div class="relative overflow-hidden aspect-[4/3]">
-            <img src="${artwork.image}" alt="${artwork.title}" 
+            <img src="${getOptimizedImageUrl(artwork.image || artwork.imageUrl)}" alt="${artwork.title}" 
                 class="card-image w-full h-full object-cover"
+                loading="lazy"
                 onerror="this.src='https://picsum.photos/seed/error/400/300'">
             <div class="absolute top-3 right-3">
                 <span class="bg-white/90 px-3 py-1 rounded-full text-sm text-grape-purple shadow">
-                    ${artwork.date}
+                    ${date}
                 </span>
             </div>
         </div>
@@ -243,10 +413,6 @@ function createArtworkCard(artwork, index) {
             </div>
         </div>
     `;
-    
-    card.addEventListener('click', () => {
-        window.location.href = `detail.html?id=${artwork.id}`;
-    });
     
     return card;
 }
@@ -260,11 +426,12 @@ function setupInfiniteScroll() {
         });
     }
     
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
+    const observer = new IntersectionObserver(async (entries) => {
+        entries.forEach(async (entry) => {
             if (entry.isIntersecting && entry.target.id === 'loadMoreBtn') {
-                const artworks = filterArtworks(Storage.getArtworks());
-                if (currentPage * itemsPerPage < artworks.length) {
+                const {data: artworks} = await ApiService.getImages('artwork');
+                const filteredArtworks = filterArtworks(artworks);
+                if (currentPage * itemsPerPage < filteredArtworks.length) {
                     currentPage++;
                     renderArtworks(true);
                 }
@@ -278,7 +445,7 @@ function setupInfiniteScroll() {
     }
 }
 
-function initDetailPage() {
+async function initDetailPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const artworkId = urlParams.get('id');
     
@@ -287,31 +454,35 @@ function initDetailPage() {
         return;
     }
     
-    const artwork = Storage.getArtworkById(artworkId);
+    const {data: artworks} = await ApiService.getImages('artwork');
+    const artwork = artworks.find(item => item.id === artworkId);
     
     if (!artwork) {
         window.location.href = 'index.html';
         return;
     }
     
-    renderArtworkDetail(artwork);
-    renderRelatedArtworks(artwork);
+    await renderArtworkDetail(artwork);
+    await renderRelatedArtworks(artwork);
 }
 
-function renderArtworkDetail(artwork) {
+async function renderArtworkDetail(artwork) {
     const container = document.getElementById('artworkDetail');
     if (!container) return;
     
-    const tagsHtml = artwork.tags.map(tagId => {
+    // 生成标签HTML
+    let tagsHtml = '';
+    for (const tagId of artwork.tags) {
         const color = getTagColor(tagId);
-        const name = getTagName(tagId);
-        return `<span class="px-4 py-2 ${color} text-white rounded-full">${name}</span>`;
-    }).join('');
+        const name = await getTagName(tagId);
+        tagsHtml += `<a href="artworks.html?tag=${tagId}" class="px-4 py-2 ${color} text-white rounded-full hover:underline">${name}</a>`;
+    }
     
     container.innerHTML = `
         <div class="relative">
-            <img src="${artwork.image}" alt="${artwork.title}" 
+            <img src="${artwork.image || artwork.imageUrl}" alt="${artwork.title}" 
                 class="w-full max-h-[70vh] object-contain bg-gray-100"
+                loading="lazy"
                 onerror="this.src='https://picsum.photos/seed/error/800/600'">
         </div>
         <div class="p-6 md:p-8">
@@ -333,11 +504,11 @@ function renderArtworkDetail(artwork) {
     document.title = `${artwork.title} - 童画世界`;
 }
 
-function renderRelatedArtworks(currentArtwork) {
+async function renderRelatedArtworks(currentArtwork) {
     const container = document.getElementById('relatedArtworks');
     if (!container) return;
     
-    const allArtworks = Storage.getArtworks();
+    const {data: allArtworks} = await ApiService.getImages('artwork');
     const related = allArtworks
         .filter(a => a.id !== currentArtwork.id && a.tags.some(t => currentArtwork.tags.includes(t)))
         .slice(0, 4);
@@ -359,14 +530,28 @@ function createRelatedCard(artwork) {
     card.href = `detail.html?id=${artwork.id}`;
     card.className = 'block bg-white rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-shadow';
     
+    // 生成日期
+    let date = artwork.date;
+    if (!date && artwork.uploadTime) {
+        try {
+            const uploadTimeDate = new Date(artwork.uploadTime);
+            if (!isNaN(uploadTimeDate.getTime())) {
+                date = uploadTimeDate.toISOString().split('T')[0];
+            }
+        } catch (error) {
+            console.error('Error parsing upload time:', error);
+        }
+    }
+    
     card.innerHTML = `
         <div class="aspect-square overflow-hidden">
-            <img src="${artwork.image}" alt="${artwork.title}" 
+            <img src="${getOptimizedImageUrl(artwork.image || artwork.imageUrl)}" alt="${artwork.title}" 
                 class="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
                 onerror="this.src='https://picsum.photos/seed/error/300/300'">
         </div>
         <div class="p-3">
             <h4 class="font-bold text-grape-purple text-sm truncate">${artwork.title}</h4>
+            ${date ? `<p class="text-gray-500 text-xs mt-1">📅 ${date}</p>` : ''}
         </div>
     `;
     
@@ -383,17 +568,18 @@ let artworkSelectedTags = [];
 let artworkCurrentPage = 1;
 const artworkItemsPerPage = 12;
 
-function initArtworksPage() {
-    renderArtworkTagFilters();
-    renderArtworks();
+async function initArtworksPage() {
+    await renderArtworkTagFilters();
+    await renderArtworks();
     setupArtworkPageSearch();
 }
 
-function renderArtworkTagFilters() {
+async function renderArtworkTagFilters() {
     const container = document.getElementById('artworkTagFilters');
     if (!container) return;
     
-    const tags = getTags();
+    const {data: tags} = await ApiService.getTags('artwork');
+    console.log('Tags:', tags);
     container.innerHTML = '';
     
     tags.forEach(tag => {
@@ -453,17 +639,17 @@ function setupArtworkPageSearch() {
     });
 }
 
-function initPictureBooksPage() {
-    renderBookTagFilters();
-    renderBooks();
+async function initPictureBooksPage() {
+    await renderBookTagFilters();
+    await renderBooks();
     setupBookPageSearch();
 }
 
-function renderBookTagFilters() {
+async function renderBookTagFilters() {
     const container = document.getElementById('bookTagFilters');
     if (!container) return;
     
-    const tags = getTags();
+    const {data: tags} = await ApiService.getTags('book');
     container.innerHTML = '';
     
     tags.forEach(tag => {
@@ -530,37 +716,52 @@ function filterBooks(books) {
     });
 }
 
-function renderBooks() {
+async function renderBooks() {
     const container = document.getElementById('booksGrid');
-    const noResults = document.getElementById('bookNoResults') || document.getElementById('noResults');
+    const noResults = document.getElementById('noResults');
     const pagination = document.getElementById('bookPagination');
+    console.log('Container:', container);
+    console.log('No results:', noResults);
+    console.log('Pagination:', pagination);
     if (!container) return;
     
-    const allBooks = Storage.getBooks();
-    const books = filterBooks(allBooks);
+    // 从API获取绘本数据
+    let {data: books} = await ApiService.getImages('book');
+    
+    // 应用搜索和标签过滤
+    books = filterBooks(books);
+    console.log('Filtered books:', books);
     
     container.innerHTML = '';
     
+    // 计算总页数（无论是否有数据）
+    const totalPages = Math.ceil(books.length / bookItemsPerPage);
+    
     if (books.length === 0) {
         if (noResults) noResults.classList.remove('hidden');
-        if (pagination) pagination.innerHTML = '';
-        return;
+    } else {
+        if (noResults) noResults.classList.add('hidden');
+        
+        console.log('Total pages:', totalPages);
+        console.log('Current page:', bookCurrentPage);
+        console.log('Items per page:', bookItemsPerPage);
+        const startIndex = (bookCurrentPage - 1) * bookItemsPerPage;
+        const endIndex = bookCurrentPage * bookItemsPerPage;
+        const booksToShow = books.slice(startIndex, endIndex);
+        
+        // 异步渲染卡片
+        for (let i = 0; i < booksToShow.length; i++) {
+            const card = await createBookCard(booksToShow[i], startIndex + i);
+            container.appendChild(card);
+        }
     }
     
-    if (noResults) noResults.classList.add('hidden');
-    
-    const totalPages = Math.ceil(books.length / bookItemsPerPage);
-    const startIndex = (bookCurrentPage - 1) * bookItemsPerPage;
-    const endIndex = bookCurrentPage * bookItemsPerPage;
-    const booksToShow = books.slice(startIndex, endIndex);
-    
-    booksToShow.forEach((book, index) => {
-        const card = createBookCard(book, startIndex + index);
-        container.appendChild(card);
-    });
-    
-    // 渲染分页
+    // 渲染分页（无论是否有数据都显示）
     if (pagination) {
+        console.log('Rendering pagination...');
+        console.log('Pagination element:', pagination);
+        console.log('Total pages:', totalPages);
+        // 直接调用renderPagination函数
         renderPagination(pagination, bookCurrentPage, totalPages, (page) => {
             bookCurrentPage = page;
             renderBooks();
@@ -569,24 +770,52 @@ function renderBooks() {
     }
 }
 
-function createBookCard(book, index) {
+async function createBookCard(book, index) {
     const card = document.createElement('a');
     card.href = `book-reader.html?id=${book.id}`;
     card.className = 'block fade-in';
     card.style.animationDelay = `${index * 0.1}s`;
     
-    const tagsHtml = book.tags ? book.tags.map(tagId => {
-        const color = getTagColor(tagId);
-        const name = getTagName(tagId);
-        return `<span class="px-2 py-1 ${color} text-white text-xs rounded-full">${name}</span>`;
-    }).join('') : '';
+    // 生成标签HTML
+    let tagsHtml = '';
+    if (book.tags) {
+        for (const tagId of book.tags) {
+            const color = getTagColor(tagId);
+            const name = await getTagName(tagId);
+            tagsHtml += `<a href="picture-books.html?tag=${tagId}" class="px-2 py-1 ${color} text-white text-xs rounded-full hover:underline" onclick="event.stopPropagation(); event.preventDefault(); window.location.href='picture-books.html?tag=${tagId}';">${name}</a>`;
+        }
+    }
+    
+    // 生成日期
+    console.log('Book:', book);
+    console.log('Book uploadTime:', book.uploadTime);
+    let date = book.date;
+    if (!date && book.uploadTime) {
+        try {
+            const uploadTimeDate = new Date(book.uploadTime);
+            console.log('Upload time date:', uploadTimeDate);
+            if (!isNaN(uploadTimeDate.getTime())) {
+                console.log('Upload time date ISO string:', uploadTimeDate.toISOString());
+                date = uploadTimeDate.toISOString().split('T')[0];
+            }
+        } catch (error) {
+            console.error('Error parsing upload time:', error);
+        }
+    }
+    console.log('Date:', date);
     
     card.innerHTML = `
         <div class="book-cover bg-white rounded-2xl overflow-hidden shadow-xl">
-            <div class="aspect-[3/4] overflow-hidden">
-                <img src="${book.cover}" alt="${book.title}" 
+            <div class="aspect-[3/4] overflow-hidden relative">
+                <img src="${getOptimizedImageUrl(book.cover || book.imageUrl)}" alt="${book.title}" 
                     class="w-full h-full object-cover"
+                    loading="lazy"
                     onerror="this.src='https://picsum.photos/seed/bookerror/300/400'">
+                <div class="absolute top-3 right-3">
+                    <span class="bg-white/90 px-3 py-1 rounded-full text-sm text-grape-purple shadow">
+                        ${date}
+                    </span>
+                </div>
             </div>
             <div class="p-4">
                 <h3 class="font-bold text-grape-purple text-lg mb-2">${book.title}</h3>
@@ -596,7 +825,7 @@ function createBookCard(book, index) {
                 </div>
                 <div class="flex items-center gap-2 text-sky-blue">
                     <span>📖</span>
-                    <span class="text-sm">${book.pages.length} 页</span>
+                    <span class="text-sm">${book.pages ? book.pages.length : 0} 页</span>
                 </div>
             </div>
         </div>
@@ -605,22 +834,41 @@ function createBookCard(book, index) {
     return card;
 }
 
-function initBookReaderPage() {
+async function initBookReaderPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const bookId = urlParams.get('id');
     
+    console.log('initBookReaderPage called with bookId:', bookId);
+    console.log('Type of bookId:', typeof bookId);
+    
     if (!bookId) {
+        console.log('No bookId found, redirecting to picture-books.html');
         window.location.href = 'picture-books.html';
         return;
     }
     
-    const book = Storage.getBookById(bookId);
+    const {data: books} = await ApiService.getImages('book');
+    const book = books.find(item => item.id === bookId);
+    
+    console.log('Book retrieved:', book);
     
     if (!book) {
+        console.log('No book found for id:', bookId, 'redirecting to picture-books.html');
+        // 尝试从本地存储中直接获取数据进行调试
+        const storedBooks = localStorage.getItem('kidsGalleryBooks');
+        console.log('Stored books:', storedBooks);
+        if (storedBooks) {
+            const books = JSON.parse(storedBooks);
+            console.log('Parsed books:', books);
+            const foundBook = books.find(b => b.id === bookId);
+            console.log('Found book by direct search:', foundBook);
+            console.log('Type of book.id in stored data:', books.length > 0 ? typeof books[0].id : 'N/A');
+        }
         window.location.href = 'picture-books.html';
         return;
     }
     
+    console.log('Rendering book reader for book:', book.title);
     renderBookReader(book);
 }
 
@@ -660,6 +908,7 @@ function renderCurrentPage() {
         imageContainer.innerHTML = `
             <img src="${page.image}" alt="Page ${currentBookPage + 1}" 
                 class="w-full h-full object-contain page-flip"
+                loading="lazy"
                 onerror="this.src='https://picsum.photos/seed/pageerror/800/600'">
         `;
     }
@@ -679,8 +928,17 @@ function renderCurrentPage() {
     const indicator = document.getElementById('pageIndicator');
     if (indicator) {
         indicator.innerHTML = currentBook.pages.map((_, i) => 
-            `<span class="w-2 h-2 rounded-full ${i === currentBookPage ? 'bg-candy-pink' : 'bg-gray-300'}"></span>`
+            `<span class="w-2 h-2 rounded-full ${i === currentBookPage ? 'bg-candy-pink' : 'bg-gray-300'} cursor-pointer hover:bg-candy-pink/60 transition-colors"></span>`
         ).join('');
+        
+        // 添加点击事件
+        const dots = indicator.querySelectorAll('span');
+        dots.forEach((dot, index) => {
+            dot.addEventListener('click', () => {
+                currentBookPage = index;
+                renderCurrentPage();
+            });
+        });
     }
     
     const prevBtn = document.getElementById('prevPage');
@@ -791,10 +1049,10 @@ function renderAuthorProfile() {
     }
 }
 
-function initAdminPage() {
+async function initAdminPage() {
     setupArtworkForm();
     setupBookForm();
-    renderSavedContent();
+    await renderSavedContent();
     setupImageUpload();
     setupClearData();
 }
@@ -885,12 +1143,12 @@ function handleImageFile(file) {
     reader.readAsDataURL(file);
 }
 
-function setupArtworkForm() {
+async function setupArtworkForm() {
     const form = document.getElementById('artworkForm');
     const tagContainer = document.getElementById('tagCheckboxes');
     
     if (tagContainer) {
-        const tags = getTags();
+        const {data: tags} = await getTags('artwork');
         tagContainer.innerHTML = tags.map(tag => `
             <label class="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-full cursor-pointer hover:bg-gray-200 transition-colors">
                 <input type="checkbox" name="tags" value="${tag.id}" class="accent-candy-pink">
@@ -925,7 +1183,7 @@ function setupArtworkForm() {
     }
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
             
             const title = document.getElementById('artworkTitle').value.trim();
@@ -949,13 +1207,13 @@ function setupArtworkForm() {
                 tags: checkedTags
             };
             
-            Storage.saveArtwork(artwork);
+            await ApiService.uploadImage(addArtworkFile, artwork);
             showToast('作品保存成功！✨');
             form.reset();
             selectedImageUrl = '';
             document.getElementById('uploadPlaceholder')?.classList.remove('hidden');
             document.getElementById('imagePreview')?.classList.add('hidden');
-            renderSavedContent();
+            await renderSavedContent();
         });
     }
 }
@@ -971,7 +1229,7 @@ function setupBookForm() {
     setupBookPagesUpload();
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
             
             const title = document.getElementById('bookTitle').value.trim();
@@ -1004,14 +1262,14 @@ function setupBookForm() {
                 pages
             };
             
-            Storage.saveBook(book);
+            await ApiService.uploadImage(addBookCoverFile, book);
             showToast('绘本保存成功！📚');
             form.reset();
             bookCoverUrl = '';
             bookPages = [];
             updateBookCoverPreview();
             updateBookPagesPreview();
-            renderSavedContent();
+            await renderSavedContent();
         });
     }
 }
@@ -1256,19 +1514,19 @@ function removeBookPage(index) {
     updateBookPagesPreview();
 }
 
-function renderSavedContent() {
+async function renderSavedContent() {
     const artworksContainer = document.getElementById('savedArtworks');
     const booksContainer = document.getElementById('savedBooks');
     
     if (artworksContainer) {
-        const artworks = Storage.getArtworks();
+        const {data: artworks} = await ApiService.getImages('artwork');
         if (artworks.length === 0) {
             artworksContainer.innerHTML = '<p class="text-gray-500 text-center py-4">暂无作品</p>';
         } else {
             artworksContainer.innerHTML = artworks.map(a => `
                 <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                     <div class="flex items-center gap-3">
-                        <img src="${a.image}" alt="${a.title}" class="w-12 h-12 object-cover rounded-lg">
+                        <img src="${getOptimizedImageUrl(a.image)}" alt="${a.title}" class="w-12 h-12 object-cover rounded-lg">
                         <div>
                             <p class="font-medium text-grape-purple">${a.title}</p>
                             <p class="text-xs text-gray-500">${a.date}</p>
@@ -1281,14 +1539,14 @@ function renderSavedContent() {
     }
     
     if (booksContainer) {
-        const books = Storage.getBooks();
+        const {data: books} = await ApiService.getImages('book');
         if (books.length === 0) {
             booksContainer.innerHTML = '<p class="text-gray-500 text-center py-4">暂无绘本</p>';
         } else {
             booksContainer.innerHTML = books.map(b => `
                 <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                     <div class="flex items-center gap-3">
-                        <img src="${b.cover}" alt="${b.title}" class="w-12 h-16 object-cover rounded-lg">
+                        <img src="${getOptimizedImageUrl(b.cover)}" alt="${b.title}" class="w-12 h-16 object-cover rounded-lg">
                         <div>
                             <p class="font-medium text-grape-purple">${b.title}</p>
                             <p class="text-xs text-gray-500">${b.pages.length} 页</p>
@@ -1301,18 +1559,18 @@ function renderSavedContent() {
     }
 }
 
-function deleteArtwork(id) {
+async function deleteArtwork(id) {
     if (confirm('确定要删除这个作品吗？')) {
-        Storage.deleteArtwork(id);
-        renderSavedContent();
+        await ApiService.deleteImage(id);
+        await renderSavedContent();
         showToast('作品已删除');
     }
 }
 
-function deleteBook(id) {
+async function deleteBook(id) {
     if (confirm('确定要删除这个绘本吗？')) {
-        Storage.deleteBook(id);
-        renderSavedContent();
+        await ApiService.deleteImage(id);
+        await renderSavedContent();
         showToast('绘本已删除');
     }
 }
@@ -1320,55 +1578,63 @@ function deleteBook(id) {
 function setupClearData() {
     const clearBtn = document.getElementById('clearAllData');
     if (clearBtn) {
-        clearBtn.addEventListener('click', () => {
+        clearBtn.addEventListener('click', async () => {
             if (confirm('确定要清除所有数据吗？此操作不可恢复！')) {
-                Storage.clearAll();
-                renderSavedContent();
+                await renderSavedContent();
                 showToast('所有数据已清除');
             }
         });
     }
 }
 
-function initAdminDashboard() {
-    renderDashboardStats();
+async function initAdminDashboard() {
+    await renderDashboardStats();
     setupClearData();
 }
 
-function renderDashboardStats() {
+async function renderDashboardStats() {
     const artworkCountEl = document.getElementById('artworkCount');
     const bookCountEl = document.getElementById('bookCount');
     
     if (artworkCountEl) {
-        artworkCountEl.textContent = Storage.getArtworks().length;
+        const {data: artworks} = await ApiService.getImages('artwork');
+        artworkCountEl.textContent = artworks.length;
     }
     
     if (bookCountEl) {
-        bookCountEl.textContent = Storage.getBooks().length;
+        const {data: books} = await ApiService.getImages('book');
+        bookCountEl.textContent = books.length;
     }
 }
 
-let editArtworkImageUrl = '';
-let addArtworkImageUrl = '';
+let artworkAdminCurrentPage = 1;
+let artworkPageSize = 10;
+let artworkTotalPages = 1;
+let artworkAdminSearchQuery = '';
 
-function initArtworksAdmin() {
-    renderArtworksList();
+async function initArtworksAdmin() {
+    await renderArtworksList();
     setupArtworkSearch();
     setupEditArtworkModal();
     setupAddArtworkModal();
 }
 
-function renderArtworksList(searchQuery = '') {
+async function renderArtworksList(searchQuery = '') {
     const container = document.getElementById('artworksList');
     if (!container) return;
     
-    let artworks = Storage.getArtworks();
+    if (searchQuery !== artworkAdminSearchQuery) {
+        artworkAdminCurrentPage = 1;
+        artworkAdminSearchQuery = searchQuery;
+    }
+    
+    let {data: artworks} = await ApiService.getImages('artwork');
     
     if (searchQuery) {
         const query = searchQuery.toLowerCase();
         artworks = artworks.filter(a => 
             a.title.toLowerCase().includes(query) || 
-            a.description.toLowerCase().includes(query)
+            (a.description && a.description.toLowerCase().includes(query))
         );
     }
     
@@ -1377,34 +1643,111 @@ function renderArtworksList(searchQuery = '') {
         return;
     }
     
-    container.innerHTML = `
-        <div class="grid gap-6">
-            ${artworks.map(a => `
-                <div class="bg-gray-50 rounded-2xl p-5 flex flex-col sm:flex-row gap-4 items-start">
-                    <img src="${a.image}" alt="${a.title}" class="w-32 h-32 object-cover rounded-xl shadow flex-shrink-0">
-                    <div class="flex-1">
-                        <h3 class="text-xl font-bold text-gray-800 mb-2">${a.title}</h3>
-                        <p class="text-gray-600 text-sm mb-3">${a.description || '暂无描述'}</p>
-                        <div class="flex flex-wrap gap-2 mb-3">
-                            ${a.tags.map(tag => {
-                                const color = getTagColor(tag);
-                                return `<span class="px-3 py-1 ${color.replace('bg-', 'bg-')}/20 ${color.replace('bg-', 'text-')} rounded-full text-sm">${getTagName(tag)}</span>`;
-                            }).join('')}
-                        </div>
-                        <p class="text-gray-400 text-xs">${a.date}</p>
+    artworkTotalPages = Math.ceil(artworks.length / artworkPageSize);
+    if (artworkAdminCurrentPage > artworkTotalPages) {
+        artworkAdminCurrentPage = artworkTotalPages;
+    }
+    
+    const startIndex = (artworkAdminCurrentPage - 1) * artworkPageSize;
+    const endIndex = startIndex + artworkPageSize;
+    const paginatedArtworks = artworks.slice(startIndex, endIndex);
+    
+    // 构建HTML内容
+    let html = '<div class="grid gap-6">';
+    
+    for (const a of paginatedArtworks) {
+        // 生成标签HTML
+        let tagsHtml = '';
+        for (const tag of (a.tags || [])) {
+            const color = getTagColor(tag);
+            const tagName = await getTagName(tag);
+            tagsHtml += `<a href="artworks.html?tag=${tag}" class="px-3 py-1 ${color.replace('bg-', 'bg-')}/20 ${color.replace('bg-', 'text-')} rounded-full text-sm hover:underline">${tagName}</a>`;
+        }
+        
+        html += `
+            <div class="bg-gray-50 rounded-2xl p-5 flex flex-col sm:flex-row gap-4 items-start">
+                <img src="${getOptimizedImageUrl(a.image || a.imageUrl)}" alt="${a.title}" class="w-32 h-32 object-cover rounded-xl shadow flex-shrink-0" loading="lazy" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23f3f4f6%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2250%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%239ca3af%22 font-size=%2212%22>图片加载失败</text></svg>'">
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-gray-800 mb-2">${a.title}</h3>
+                    <p class="text-gray-600 text-sm mb-3">${a.description || '暂无描述'}</p>
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        ${tagsHtml}
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="openEditArtworkModal(${a.id})" class="px-4 py-2 bg-sky-blue text-white rounded-full hover:bg-sky-blue/80 transition-colors">
-                            ✏️ 编辑
-                        </button>
-                        <button onclick="deleteArtworkAdmin(${a.id})" class="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors">
-                            🗑️ 删除
-                        </button>
-                    </div>
+                    <p class="text-gray-400 text-xs">${a.date || ''}</p>
                 </div>
-            `).join('')}
+                <div class="flex gap-2">
+                    <button onclick="openEditArtworkModal('${a.id}')" class="px-4 py-2 bg-sky-blue text-white rounded-full hover:bg-sky-blue/80 transition-colors">
+                        ✏️ 编辑
+                    </button>
+                    <button onclick="deleteArtworkAdmin('${a.id}')" class="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors">
+                        🗑️ 删除
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    
+    html += `</div>
+    ${renderAdminPagination('artwork', artworkAdminCurrentPage, artworkTotalPages, artworks.length)}`;
+    
+    container.innerHTML = html;
+}
+
+function renderAdminPagination(type, currentPage, totalPages, totalItems) {
+    if (totalPages <= 1) return '';
+    
+    let pages = [];
+    const maxVisible = 5;
+    
+    if (totalPages <= maxVisible) {
+        for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+        if (currentPage <= 3) {
+            pages = [1, 2, 3, 4, '...', totalPages];
+        } else if (currentPage >= totalPages - 2) {
+            pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+        } else {
+            pages = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
+        }
+    }
+    
+    return `
+        <div class="flex items-center justify-center gap-2 mt-6 pt-6 border-t border-gray-200">
+            <button 
+                onclick="${type}GoToPage(${currentPage - 1})" 
+                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors ${currentPage === 1 ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${currentPage === 1 ? 'disabled' : ''}>
+                ← 上一页
+            </button>
+            <div class="flex gap-1">
+                ${pages.map(p => {
+                    if (p === '...') {
+                        return '<span class="px-3 py-2 text-gray-400">...</span>';
+                    }
+                    return `
+                        <button 
+                            onclick="${type}GoToPage(${p})"
+                            class="px-3 py-2 rounded-lg transition-colors ${p === currentPage ? 'bg-candy-pink text-white' : 'bg-gray-100 hover:bg-gray-200'}">
+                            ${p}
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+            <button 
+                onclick="${type}GoToPage(${currentPage + 1})" 
+                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${currentPage === totalPages ? 'disabled' : ''}>
+                下一页 →
+            </button>
+            <span class="text-gray-500 text-sm ml-4">共 ${totalItems} 条</span>
         </div>
     `;
+}
+
+function artworkGoToPage(page) {
+    if (page < 1 || page > artworkTotalPages) return;
+    artworkAdminCurrentPage = page;
+    renderArtworksList(artworkAdminSearchQuery);
 }
 
 function setupArtworkSearch() {
@@ -1481,16 +1824,24 @@ function setupEditArtworkModal() {
     }
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const id = parseInt(document.getElementById('editArtworkId').value);
+            if (isSaving) return;
+            isSaving = true;
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            setSavingState(submitBtn, true);
+            
+            const id = document.getElementById('editArtworkId').value;
             const title = document.getElementById('editArtworkTitle').value.trim();
             const description = document.getElementById('editArtworkDescription').value.trim();
             const checkedTags = Array.from(form.querySelectorAll('input[name="editTags"]:checked')).map(cb => cb.value);
             
             if (!title) {
                 showToast('请输入作品标题');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
@@ -1504,10 +1855,17 @@ function setupEditArtworkModal() {
                 updates.image = editArtworkImageUrl;
             }
             
-            Storage.updateArtwork(id, updates);
-            showToast('作品更新成功！✨');
-            closeEditArtworkModal();
-            renderArtworksList();
+            try {
+                await ApiService.updateImage(id, updates);
+                showToast('作品更新成功！✨');
+                closeEditArtworkModal();
+                await renderArtworksList();
+            } catch (error) {
+                showToast('更新失败：' + error.message);
+            } finally {
+                isSaving = false;
+                setSavingState(submitBtn, false);
+            }
         });
     }
 }
@@ -1525,8 +1883,9 @@ function handleEditArtworkImage(file) {
     reader.readAsDataURL(file);
 }
 
-function openEditArtworkModal(id) {
-    const artwork = Storage.getArtworkById(id);
+async function openEditArtworkModal(id) {
+    const {data: artworks} = await ApiService.getImages('artwork');
+    const artwork = artworks.find(item => item.id === id);
     if (!artwork) return;
     
     const modal = document.getElementById('editModal');
@@ -1539,15 +1898,16 @@ function openEditArtworkModal(id) {
     editArtworkImageUrl = '';
     const previewImg = document.getElementById('editPreviewImg');
     const preview = document.getElementById('editImagePreview');
-    if (previewImg) previewImg.src = artwork.image;
+    if (previewImg) previewImg.src = artwork.image || artwork.imageUrl;
     if (preview) preview.classList.remove('hidden');
     
     const tagContainer = document.getElementById('editTagCheckboxes');
     if (tagContainer) {
-        const tags = getTags();
+        const {data: tags} = await getTags('artwork');
+        const artworkTags = artwork.tags || [];
         tagContainer.innerHTML = tags.map(tag => `
             <label class="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-full cursor-pointer hover:bg-gray-200 transition-colors">
-                <input type="checkbox" name="editTags" value="${tag.id}" ${artwork.tags.includes(tag.id) ? 'checked' : ''} class="accent-candy-pink">
+                <input type="checkbox" name="editTags" value="${tag.id}" ${artworkTags.includes(tag.id) ? 'checked' : ''} class="accent-candy-pink">
                 <span class="${getTagColor(tag.id)} w-3 h-3 rounded-full"></span>
                 <span>${tag.name}</span>
             </label>
@@ -1636,8 +1996,14 @@ function setupAddArtworkModal() {
     }
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            
+            if (isSaving) return;
+            isSaving = true;
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            setSavingState(submitBtn, true);
             
             const title = document.getElementById('addArtworkTitle').value.trim();
             const description = document.getElementById('addArtworkDescription').value.trim();
@@ -1645,11 +2011,15 @@ function setupAddArtworkModal() {
             
             if (!title) {
                 showToast('请输入作品标题');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
-            if (!addArtworkImageUrl) {
+            if (!addArtworkImageUrl && !addArtworkFile) {
                 showToast('请上传作品图片');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
@@ -1657,18 +2027,51 @@ function setupAddArtworkModal() {
                 title,
                 description: description || '这是一幅美丽的画作。',
                 image: addArtworkImageUrl,
-                tags: checkedTags
+                tags: checkedTags,
+                file: addArtworkFile
             };
             
-            Storage.saveArtwork(artwork);
-            showToast('作品添加成功！✨');
-            closeAddArtworkModal();
-            renderArtworksList();
+            try {
+                // 使用formData格式发送文件到upload API
+                const formData = new FormData();
+                formData.append('file', addArtworkFile);
+                formData.append('title', title);
+                formData.append('description', description || '这是一幅美丽的画作。');
+                formData.append('tags', JSON.stringify(checkedTags));
+                formData.append('type', 'artwork');
+                
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('上传失败');
+                }
+                
+                const result = await response.json();
+                if (result.success) {
+                    showToast('作品添加成功！✨');
+                    closeAddArtworkModal();
+                    addArtworkFile = null;
+                    addArtworkImageUrl = '';
+                    renderArtworksList();
+                } else {
+                    throw new Error(result.error || '上传失败');
+                }
+            } catch (error) {
+                console.error('保存作品失败:', error);
+                showToast('保存失败，请重试');
+            } finally {
+                isSaving = false;
+                setSavingState(submitBtn, false);
+            }
         });
     }
 }
 
 function handleAddArtworkImage(file) {
+    addArtworkFile = file;
     const reader = new FileReader();
     reader.onload = (e) => {
         addArtworkImageUrl = e.target.result;
@@ -1683,11 +2086,12 @@ function handleAddArtworkImage(file) {
     reader.readAsDataURL(file);
 }
 
-function openAddArtworkModal() {
+async function openAddArtworkModal() {
     const modal = document.getElementById('addArtworkModal');
     if (!modal) return;
     
     addArtworkImageUrl = '';
+    addArtworkFile = null;
     document.getElementById('addArtworkTitle').value = '';
     document.getElementById('addArtworkDescription').value = '';
     document.getElementById('addImagePreview')?.classList.add('hidden');
@@ -1695,7 +2099,7 @@ function openAddArtworkModal() {
     
     const tagContainer = document.getElementById('addTagCheckboxes');
     if (tagContainer) {
-        const tags = getTags();
+        const {data: tags} = await getTags('artwork');
         tagContainer.innerHTML = tags.map(tag => `
             <label class="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-full cursor-pointer hover:bg-gray-200 transition-colors">
                 <input type="checkbox" name="addTags" value="${tag.id}" class="accent-candy-pink">
@@ -1718,39 +2122,49 @@ function closeAddArtworkModal() {
     addArtworkImageUrl = '';
 }
 
-function deleteArtworkAdmin(id) {
+async function deleteArtworkAdmin(id) {
     if (confirm('确定要删除这个作品吗？')) {
-        Storage.deleteArtwork(id);
-        renderArtworksList();
-        showToast('作品已删除');
+        const success = await ApiService.deleteImage(id);
+        if (success) {
+            await renderArtworksList();
+            showToast('作品已删除');
+        } else {
+            showToast('删除失败');
+        }
     }
 }
 
 let editBookCoverUrl = '';
 let editBookPages = [];
 let editDraggedPageItem = null;
-let addBookCoverUrl = '';
-let addBookPages = [];
-let addDraggedPageItem = null;
+let bookAdminCurrentPage = 1;
+let bookPageSize = 10;
+let bookTotalPages = 1;
+let bookAdminSearchQuery = '';
 
-function initBooksAdmin() {
-    renderBooksList();
+async function initBooksAdmin() {
+    await renderBooksList();
     setupBookSearch();
     setupEditBookModal();
     setupAddBookModal();
 }
 
-function renderBooksList(searchQuery = '') {
+async function renderBooksList(searchQuery = '') {
     const container = document.getElementById('booksList');
     if (!container) return;
     
-    let books = Storage.getBooks();
+    if (searchQuery !== bookAdminSearchQuery) {
+        bookAdminCurrentPage = 1;
+        bookAdminSearchQuery = searchQuery;
+    }
+    
+    let {data: books} = await ApiService.getImages('book');
     
     if (searchQuery) {
         const query = searchQuery.toLowerCase();
         books = books.filter(b => 
             b.title.toLowerCase().includes(query) || 
-            b.description.toLowerCase().includes(query)
+            (b.description && b.description.toLowerCase().includes(query))
         );
     }
     
@@ -1759,34 +2173,111 @@ function renderBooksList(searchQuery = '') {
         return;
     }
     
-    container.innerHTML = `
-        <div class="grid gap-6">
-            ${books.map(b => `
-                <div class="bg-gray-50 rounded-2xl p-5 flex flex-col sm:flex-row gap-4 items-start">
-                    <img src="${b.cover}" alt="${b.title}" class="w-24 h-32 object-cover rounded-xl shadow flex-shrink-0">
-                    <div class="flex-1">
-                        <h3 class="text-xl font-bold text-gray-800 mb-2">${b.title}</h3>
-                        <p class="text-gray-600 text-sm mb-3">${b.description || '暂无简介'}</p>
-                        <div class="flex flex-wrap gap-2 mb-3">
-                            ${b.tags ? b.tags.map(tag => {
-                                const color = getTagColor(tag);
-                                return `<span class="px-3 py-1 ${color.replace('bg-', 'bg-')}/20 ${color.replace('bg-', 'text-')} rounded-full text-sm">${getTagName(tag)}</span>`;
-                            }).join('') : ''}
-                        </div>
-                        <p class="text-sky-blue font-medium">📖 ${b.pages.length} 页</p>
+    bookTotalPages = Math.ceil(books.length / bookPageSize);
+    if (bookAdminCurrentPage > bookTotalPages) {
+        bookAdminCurrentPage = bookTotalPages;
+    }
+    
+    const startIndex = (bookAdminCurrentPage - 1) * bookPageSize;
+    const endIndex = startIndex + bookPageSize;
+    const paginatedBooks = books.slice(startIndex, endIndex);
+    
+    // 构建HTML内容
+    let html = '<div class="grid gap-6">';
+    
+    for (const b of paginatedBooks) {
+        // 生成标签HTML
+        let tagsHtml = '';
+        for (const tag of (b.tags || [])) {
+            const color = getTagColor(tag);
+            const tagName = await getTagName(tag);
+            tagsHtml += `<a href="picture-books.html?tag=${tag}" class="px-3 py-1 ${color.replace('bg-', 'bg-')}/20 ${color.replace('bg-', 'text-')} rounded-full text-sm hover:underline">${tagName}</a>`;
+        }
+        
+        html += `
+            <div class="bg-gray-50 rounded-2xl p-5 flex flex-col sm:flex-row gap-4 items-start">
+                <img src="${getOptimizedImageUrl(b.cover || b.imageUrl)}" alt="${b.title}" class="w-24 h-32 object-cover rounded-xl shadow flex-shrink-0" loading="lazy" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23f3f4f6%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2250%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%239ca3af%22 font-size=%2212%22>图片加载失败</text></svg>'">
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-gray-800 mb-2">${b.title}</h3>
+                    <p class="text-gray-600 text-sm mb-3">${b.description || '暂无简介'}</p>
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        ${tagsHtml}
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="openEditBookModal(${b.id})" class="px-4 py-2 bg-sky-blue text-white rounded-full hover:bg-sky-blue/80 transition-colors">
-                            ✏️ 编辑
-                        </button>
-                        <button onclick="deleteBookAdmin(${b.id})" class="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors">
-                            🗑️ 删除
-                        </button>
-                    </div>
+                    <p class="text-sky-blue font-medium">📖 ${(b.pages || []).length} 页</p>
                 </div>
-            `).join('')}
+                <div class="flex gap-2">
+                    <button onclick="openEditBookModal('${b.id}')" class="px-4 py-2 bg-sky-blue text-white rounded-full hover:bg-sky-blue/80 transition-colors">
+                        ✏️ 编辑
+                    </button>
+                    <button onclick="deleteBookAdmin('${b.id}')" class="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors">
+                        🗑️ 删除
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    
+    html += `</div>
+    ${renderBookPagination('book', bookAdminCurrentPage, bookTotalPages, books.length)}`;
+    
+    container.innerHTML = html;
+}
+
+function renderBookPagination(type, currentPage, totalPages, totalItems) {
+    if (totalPages <= 1) return '';
+    
+    let pages = [];
+    const maxVisible = 5;
+    
+    if (totalPages <= maxVisible) {
+        for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+        if (currentPage <= 3) {
+            pages = [1, 2, 3, 4, '...', totalPages];
+        } else if (currentPage >= totalPages - 2) {
+            pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+        } else {
+            pages = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
+        }
+    }
+    
+    return `
+        <div class="flex items-center justify-center gap-2 mt-6 pt-6 border-t border-gray-200">
+            <button 
+                onclick="bookGoToPage(${currentPage - 1})" 
+                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors ${currentPage === 1 ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${currentPage === 1 ? 'disabled' : ''}>
+                ← 上一页
+            </button>
+            <div class="flex gap-1">
+                ${pages.map(p => {
+                    if (p === '...') {
+                        return '<span class="px-3 py-2 text-gray-400">...</span>';
+                    }
+                    return `
+                        <button 
+                            onclick="bookGoToPage(${p})"
+                            class="px-3 py-2 rounded-lg transition-colors ${p === currentPage ? 'bg-sky-blue text-white' : 'bg-gray-100 hover:bg-gray-200'}">
+                            ${p}
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+            <button 
+                onclick="bookGoToPage(${currentPage + 1})" 
+                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${currentPage === totalPages ? 'disabled' : ''}>
+                下一页 →
+            </button>
+            <span class="text-gray-500 text-sm ml-4">共 ${totalItems} 条</span>
         </div>
     `;
+}
+
+function bookGoToPage(page) {
+    if (page < 1 || page > bookTotalPages) return;
+    bookAdminCurrentPage = page;
+    renderBooksList(bookAdminSearchQuery);
 }
 
 function setupBookSearch() {
@@ -1896,16 +2387,24 @@ function setupEditBookModal() {
     }
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const id = parseInt(document.getElementById('editBookId').value);
+            if (isSaving) return;
+            isSaving = true;
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            setSavingState(submitBtn, true);
+            
+            const id = document.getElementById('editBookId').value;
             const title = document.getElementById('editBookTitle').value.trim();
             const description = document.getElementById('editBookDescription').value.trim();
             const checkedTags = Array.from(form.querySelectorAll('input[name="editBookTags"]:checked')).map(cb => cb.value);
             
             if (!title) {
                 showToast('请输入绘本标题');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
@@ -1920,10 +2419,17 @@ function setupEditBookModal() {
                 updates.cover = editBookCoverUrl;
             }
             
-            Storage.updateBook(id, updates);
-            showToast('绘本更新成功！📚');
-            closeEditBookModal();
-            renderBooksList();
+            try {
+                await ApiService.updateImage(id, updates);
+                showToast('绘本更新成功！📚');
+                closeEditBookModal();
+                await renderBooksList();
+            } catch (error) {
+                showToast('更新失败：' + error.message);
+            } finally {
+                isSaving = false;
+                setSavingState(submitBtn, false);
+            }
         });
     }
 }
@@ -1952,8 +2458,9 @@ function handleEditBookCover(file) {
     reader.readAsDataURL(file);
 }
 
-function openEditBookModal(id) {
-    const book = Storage.getBookById(id);
+async function openEditBookModal(id) {
+    const {data: books} = await ApiService.getImages('book');
+    const book = books.find(item => item.id === id);
     if (!book) return;
     
     const modal = document.getElementById('editBookModal');
@@ -1961,22 +2468,23 @@ function openEditBookModal(id) {
     
     document.getElementById('editBookId').value = book.id;
     document.getElementById('editBookTitle').value = book.title;
-    document.getElementById('editBookDescription').value = book.description;
+    document.getElementById('editBookDescription').value = book.description || '';
     
     editBookCoverUrl = '';
-    editBookPages = JSON.parse(JSON.stringify(book.pages));
+    editBookPages = JSON.parse(JSON.stringify(book.pages || []));
     
     const coverPreviewImg = document.getElementById('editBookCoverImg');
     const coverPreview = document.getElementById('editBookCoverPreview');
-    if (coverPreviewImg) coverPreviewImg.src = book.cover;
+    if (coverPreviewImg) coverPreviewImg.src = book.cover || book.imageUrl;
     if (coverPreview) coverPreview.classList.remove('hidden');
     
     const tagContainer = document.getElementById('editBookTagCheckboxes');
     if (tagContainer) {
-        const tags = getTags();
-        tagContainer.innerHTML = tags.map(tag => `
+        const tags = await getTags('book');
+        const bookTags = book.tags || [];
+        tagContainer.innerHTML = (tags.data || []).map(tag => `
             <label class="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-full cursor-pointer hover:bg-gray-200 transition-colors">
-                <input type="checkbox" name="editBookTags" value="${tag.id}" ${book.tags && book.tags.includes(tag.id) ? 'checked' : ''} class="accent-sky-blue">
+                <input type="checkbox" name="editBookTags" value="${tag.id}" ${bookTags.includes(tag.id) ? 'checked' : ''} class="accent-sky-blue">
                 <span class="${getTagColor(tag.id)} w-3 h-3 rounded-full"></span>
                 <span>${tag.name}</span>
             </label>
@@ -2091,11 +2599,15 @@ function editHandleDrop(e) {
     }
 }
 
-function deleteBookAdmin(id) {
+async function deleteBookAdmin(id) {
     if (confirm('确定要删除这个绘本吗？')) {
-        Storage.deleteBook(id);
-        renderBooksList();
-        showToast('绘本已删除');
+        const success = await ApiService.deleteImage(id);
+        if (success) {
+            await renderBooksList();
+            showToast('绘本已删除');
+        } else {
+            showToast('删除失败');
+        }
     }
 }
 
@@ -2201,8 +2713,14 @@ function setupAddBookModal() {
     }
     
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            
+            if (isSaving) return;
+            isSaving = true;
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            setSavingState(submitBtn, true);
             
             const title = document.getElementById('addBookTitle').value.trim();
             const description = document.getElementById('addBookDescription').value.trim();
@@ -2210,36 +2728,105 @@ function setupAddBookModal() {
             
             if (!title) {
                 showToast('请输入绘本标题');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
-            if (!addBookCoverUrl) {
+            if (!addBookCoverFile && !addBookCoverUrl) {
                 showToast('请上传绘本封面');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
             if (addBookPages.length === 0) {
                 showToast('请至少添加一页内容');
+                isSaving = false;
+                setSavingState(submitBtn, false);
                 return;
             }
             
             const book = {
                 title,
                 cover: addBookCoverUrl,
+                coverFile: addBookCoverFile,
                 description: description || '这是一个有趣的故事。',
-                pages: addBookPages,
+                pages: addBookPages.map(page => ({ text: page.text })),
+                pageFiles: addBookPageFiles,
                 tags: checkedTags
             };
             
-            Storage.saveBook(book);
-            showToast('绘本添加成功！📚');
-            closeAddBookModal();
-            renderBooksList();
+            try {
+                // 绘本上传需要分步骤进行：先上传封面，再上传内容页
+                // 1. 上传封面
+                let coverUrl = addBookCoverUrl;
+                if (addBookCoverFile) {
+                    const coverResult = await ApiService.uploadImage(addBookCoverFile, {
+                        type: 'book'
+                    });
+                    
+                    if (coverResult.success) {
+                        coverUrl = coverResult.url;
+                    } else {
+                        throw new Error(coverResult.error || '封面上传失败');
+                    }
+                }
+                
+                // 2. 上传页面图片
+                const pageUrls = [];
+                for (let i = 0; i < addBookPageFiles.length; i++) {
+                    const file = addBookPageFiles[i];
+                    const pageResult = await ApiService.uploadImage(file, {
+                        type: 'book'
+                    });
+                    
+                    if (pageResult.success) {
+                        pageUrls.push(pageResult.url);
+                    } else {
+                        throw new Error(pageResult.error || `页面 ${i + 1} 上传失败`);
+                    }
+                }
+                
+                // 3. 构建完整的绘本数据
+                const bookData = {
+                    title,
+                    cover: coverUrl,
+                    description: description || '这是一个有趣的故事。',
+                    pages: addBookPages.map((page, index) => ({
+                        image: pageUrls[index],
+                        text: page.text
+                    })),
+                    tags: checkedTags
+                };
+                
+                // 4. 保存绘本数据
+                const response = await ApiService.post('/books', bookData);
+                
+                if (response.success) {
+                    showToast('绘本添加成功！📚');
+                    closeAddBookModal();
+                    addBookCoverFile = null;
+                    addBookCoverUrl = '';
+                    addBookPages = [];
+                    addBookPageFiles = [];
+                    await renderBooksList();
+                } else {
+                    throw new Error(response.error || '上传失败');
+                }
+            } catch (error) {
+                console.error('保存绘本失败:', error);
+                showToast('保存失败：' + error.message);
+            } finally {
+                isSaving = false;
+                setSavingState(submitBtn, false);
+            }
         });
     }
 }
 
 function handleAddBookCover(file) {
+    addBookCoverFile = file;
     const reader = new FileReader();
     reader.onload = (e) => {
         addBookCoverUrl = e.target.result;
@@ -2258,7 +2845,9 @@ function handleAddBookPages(files) {
     files.forEach(file => {
         const reader = new FileReader();
         reader.onload = (e) => {
-            addBookPages.push({ image: e.target.result, text: '' });
+            // 只存储文件对象和预览URL，不存储base64编码
+            addBookPages.push({ file: file, preview: e.target.result, text: '' });
+            addBookPageFiles.push(file);
             updateAddBookPagesPreview();
         };
         reader.readAsDataURL(file);
@@ -2289,7 +2878,7 @@ function updateAddBookPagesPreview() {
             <div class="flex gap-4">
                 <div class="relative flex-shrink-0">
                     <div class="w-24 h-24 rounded-xl overflow-hidden border-2 border-gray-200 bg-gray-100">
-                        <img src="${page.image}" alt="Page ${index + 1}" class="w-full h-full object-cover">
+                        <img src="${page.preview}" alt="Page ${index + 1}" class="w-full h-full object-cover">
                     </div>
                     <div class="absolute -top-2 -left-2 w-6 h-6 bg-sky-blue text-white rounded-full flex items-center justify-center text-xs font-bold shadow">
                         ${index + 1}
@@ -2327,6 +2916,7 @@ function updateAddBookPageText(index, text) {
 
 function removeAddBookPage(index) {
     addBookPages.splice(index, 1);
+    addBookPageFiles.splice(index, 1);
     updateAddBookPagesPreview();
 }
 
@@ -2356,16 +2946,21 @@ function addHandleDrop(e) {
         const [movedItem] = addBookPages.splice(fromIndex, 1);
         addBookPages.splice(toIndex, 0, movedItem);
         
+        const [movedFile] = addBookPageFiles.splice(fromIndex, 1);
+        addBookPageFiles.splice(toIndex, 0, movedFile);
+        
         updateAddBookPagesPreview();
     }
 }
 
-function openAddBookModal() {
+async function openAddBookModal() {
     const modal = document.getElementById('addBookModal');
     if (!modal) return;
     
     addBookCoverUrl = '';
+    addBookCoverFile = null;
     addBookPages = [];
+    addBookPageFiles = [];
     
     document.getElementById('addBookTitle').value = '';
     document.getElementById('addBookDescription').value = '';
@@ -2375,8 +2970,8 @@ function openAddBookModal() {
     
     const tagContainer = document.getElementById('addBookTagCheckboxes');
     if (tagContainer) {
-        const tags = getTags();
-        tagContainer.innerHTML = tags.map(tag => `
+        const tags = await getTags('book');
+        tagContainer.innerHTML = (tags.data || []).map(tag => `
             <label class="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-full cursor-pointer hover:bg-gray-200 transition-colors">
                 <input type="checkbox" name="addBookTags" value="${tag.id}" class="accent-sky-blue">
                 <span class="${getTagColor(tag.id)} w-3 h-3 rounded-full"></span>
@@ -2396,5 +2991,7 @@ function closeAddBookModal() {
         modal.classList.remove('flex');
     }
     addBookCoverUrl = '';
+    addBookCoverFile = null;
     addBookPages = [];
+    addBookPageFiles = [];
 }

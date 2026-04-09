@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-result {
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-top: 20px;
+        }
+        .log {
+            white-space: pre-wrap;
+            font-family: monospace;
+            background-color: #f0f0f0;
+            padding: 10px;
+            border-radius: 3px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>API测试</h1>
+    <p>测试结果将显示在下面：</p>
+    
+    <div class="test-result">
+        <h2>测试结果</h2>
+        <div id="testLog" class="log">正在测试...</div>
+    </div>
+
+    <!-- 引入必要的脚本 -->
+    <script src="js/api.js"></script>
+    <script src="js/data.js"></script>
+    
+    <!-- 测试脚本 -->
+    <script>
+        // 测试API数据获取
+        async function testAPI() {
+            const logElement = document.getElementById('testLog');
+            logElement.innerHTML = '开始测试API数据获取...\n';
+            
+            try {
+                // 使用ApiService测试API数据获取
+                logElement.innerHTML += `使用ApiService测试API数据获取...\n`;
+                const {data: result} = await ApiService.getImages('artwork');
+                logElement.innerHTML += `API响应数据: ${JSON.stringify(result, null, 2)}\n`;
+                logElement.innerHTML += `作品数量: ${result.length}\n`;
+            } catch (error) {
+                logElement.innerHTML += `测试API时出错: ${error.message}\n`;
+            }
+        }
+        
+        // 当DOM加载完成后运行测试
+        document.addEventListener('DOMContentLoaded', testAPI);
+    </script>
+</body>
+</html>

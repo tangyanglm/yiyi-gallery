@@ -75,6 +75,21 @@
                     </div>
                 </div>
             </a>
+
+            <a href="admin-tags.html" class="group">
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all">
+                    <div class="bg-gradient-to-r from-grape-purple to-ocean-blue p-8 text-center">
+                        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-4xl">🏷️</span>
+                        </div>
+                        <h2 class="text-2xl font-bold text-white">标签管理</h2>
+                        <p class="text-white/80 mt-2">管理作品和绘本的标签</p>
+                    </div>
+                    <div class="p-6 text-center">
+                        <span class="text-grape-purple font-bold group-hover:underline">进入管理 →</span>
+                    </div>
+                </div>
+            </a>
         </div>
 
         <div class="mt-12 bg-white rounded-3xl shadow-xl overflow-hidden">
@@ -98,6 +113,12 @@
                 </div>
                 
                 <div class="mt-6 pt-6 border-t border-gray-200 flex flex-wrap gap-4 justify-center">
+                    <button id="changePasswordBtn" class="px-6 py-2 bg-blue-100 text-blue-600 rounded-xl hover:bg-blue-200 transition-colors">
+                        🔐 修改密码
+                    </button>
+                    <button id="logoutBtn" class="px-6 py-2 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200 transition-colors">
+                        🚪 退出登录
+                    </button>
                     <button id="clearAllData" class="px-6 py-2 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors">
                         🗑️ 清除所有数据
                     </button>
@@ -106,17 +127,135 @@
         </div>
     </main>
 
+    <div id="changePasswordModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">修改密码</h2>
+            <form id="changePasswordForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">原密码</label>
+                    <input type="password" id="oldPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">新密码</label>
+                    <input type="password" id="newPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent" required minlength="6">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">确认新密码</label>
+                    <input type="password" id="confirmPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent" required>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" id="cancelChangePassword" class="flex-1 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 py-2 bg-gradient-to-r from-pink-500 to-purple-500 text-white rounded-lg hover:opacity-90 transition-opacity">
+                        确认修改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-grape-purple text-white rounded-full shadow-lg transform translate-y-20 opacity-0 transition-all z-50">
         <span id="toastMessage"></span>
     </div>
 
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
     <script src="js/data.js"></script>
-    <script src="js/storage.js"></script>
     <script src="js/app.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            initAdminDashboard();
+        document.addEventListener('DOMContentLoaded', async () => {
+            const isValid = await AuthService.checkAuthAndRedirect();
+            if (isValid) {
+                initAdminDashboard();
+                setupAuthButtons();
+            }
         });
+        
+        function setupAuthButtons() {
+            const logoutBtn = document.getElementById('logoutBtn');
+            const changePasswordBtn = document.getElementById('changePasswordBtn');
+            const changePasswordModal = document.getElementById('changePasswordModal');
+            const changePasswordForm = document.getElementById('changePasswordForm');
+            const cancelChangePassword = document.getElementById('cancelChangePassword');
+            
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', async () => {
+                    if (confirm('确定要退出登录吗？')) {
+                        await AuthService.logout();
+                        window.location.href = 'login.html';
+                    }
+                });
+            }
+            
+            if (changePasswordBtn && changePasswordModal) {
+                changePasswordBtn.addEventListener('click', () => {
+                    changePasswordModal.classList.remove('hidden');
+                    changePasswordModal.classList.add('flex');
+                });
+            }
+            
+            if (cancelChangePassword && changePasswordModal) {
+                cancelChangePassword.addEventListener('click', () => {
+                    changePasswordModal.classList.add('hidden');
+                    changePasswordModal.classList.remove('flex');
+                    changePasswordForm.reset();
+                });
+            }
+            
+            if (changePasswordModal) {
+                changePasswordModal.addEventListener('click', (e) => {
+                    if (e.target === changePasswordModal) {
+                        changePasswordModal.classList.add('hidden');
+                        changePasswordModal.classList.remove('flex');
+                        changePasswordForm.reset();
+                    }
+                });
+            }
+            
+            if (changePasswordForm) {
+                changePasswordForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    
+                    const oldPassword = document.getElementById('oldPassword').value;
+                    const newPassword = document.getElementById('newPassword').value;
+                    const confirmPassword = document.getElementById('confirmPassword').value;
+                    
+                    if (newPassword !== confirmPassword) {
+                        showToast('两次输入的新密码不一致');
+                        return;
+                    }
+                    
+                    if (newPassword.length < 6) {
+                        showToast('新密码至少需要 6 个字符');
+                        return;
+                    }
+                    
+                    const result = await AuthService.changePassword(oldPassword, newPassword);
+                    
+                    if (result.success) {
+                        showToast('密码修改成功');
+                        changePasswordModal.classList.add('hidden');
+                        changePasswordModal.classList.remove('flex');
+                        changePasswordForm.reset();
+                    } else {
+                        showToast(result.error || '修改失败');
+                    }
+                });
+            }
+        }
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            if (toast && toastMessage) {
+                toastMessage.textContent = message;
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 3000);
+            }
+        }
     </script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+name = "yiyi-gallery"
+compatibility_date = "2024-04-01"
+pages_build_output_dir = "."  
+
+# Pages Functions 配置
+[vars]
+# 环境变量可以在这里配置
+
