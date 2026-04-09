@@ -2424,44 +2424,75 @@ function setupEditBookModal() {
             }
             
             try {
-                // 绘本更新：使用新的API格式，一次上传多个文件
-                const formData = new FormData();
-                
-                // 添加封面文件（如果有）
-                if (editBookCoverFile) {
-                    formData.append('file', editBookCoverFile);
-                }
-                
-                // 添加页面文件
-                editBookPageFiles.forEach(file => {
-                    formData.append('file', file);
-                });
-                
-                // 添加其他参数
-                formData.append('title', title);
-                formData.append('description', description || '这是一个有趣的故事。');
-                formData.append('tags', JSON.stringify(checkedTags));
-                formData.append('type', 'book');
-                formData.append('id', id);
-                
-                // 添加页面文本
-                if (editBookPages.length > 0) {
-                    formData.append('pages', JSON.stringify(editBookPages.map(page => ({ text: page.text }))));
-                }
-                
-                // 发送请求
-                const response = await fetch(`${API_BASE}/upload`, {
-                    method: 'POST',
-                    body: formData
-                });
-                
-                const result = await response.json();
-                if (result.success) {
-                    showToast('绘本更新成功！📚');
-                    closeEditBookModal();
-                    await renderBooksList();
+                // 绘本更新：根据是否有文件上传选择不同的请求格式
+                if (editBookCoverFile || editBookPageFiles.length > 0) {
+                    // 带文件上传：使用multipart/form-data
+                    const formData = new FormData();
+                    
+                    // 添加书籍ID
+                    formData.append('id', id);
+                    
+                    // 添加基本信息
+                    formData.append('title', title);
+                    formData.append('description', description || '这是一个有趣的故事。');
+                    formData.append('tags', JSON.stringify(checkedTags));
+                    
+                    // 添加页面文本
+                    if (editBookPages.length > 0) {
+                        formData.append('pages', JSON.stringify(editBookPages.map(page => ({ text: page.text }))));
+                    }
+                    
+                    // 添加封面文件（如果有）
+                    if (editBookCoverFile) {
+                        formData.append('file', editBookCoverFile);
+                    }
+                    
+                    // 添加页面文件
+                    editBookPageFiles.forEach(file => {
+                        formData.append('file', file);
+                    });
+                    
+                    // 发送请求
+                    const response = await fetch(`${API_BASE}/update`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    if (result.success) {
+                        showToast('绘本更新成功！📚');
+                        closeEditBookModal();
+                        await renderBooksList();
+                    } else {
+                        throw new Error(result.error || '更新失败');
+                    }
                 } else {
-                    throw new Error(result.error || '更新失败');
+                    // 无文件上传：使用application/json
+                    const bookData = {
+                        id,
+                        title,
+                        description: description || '这是一个有趣的故事。',
+                        tags: checkedTags,
+                        pages: editBookPages
+                    };
+                    
+                    // 发送请求
+                    const response = await fetch(`${API_BASE}/update`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(bookData)
+                    });
+                    
+                    const result = await response.json();
+                    if (result.success) {
+                        showToast('绘本更新成功！📚');
+                        closeEditBookModal();
+                        await renderBooksList();
+                    } else {
+                        throw new Error(result.error || '更新失败');
+                    }
                 }
             } catch (error) {
                 showToast('更新失败：' + error.message);
