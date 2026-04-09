@@ -76,7 +76,27 @@ let addArtworkImageUrl = '';
 let addArtworkFile = null;
 
 function getOptimizedImageUrl(url) {
-    return url;
+    if (!url) return url;
+    
+    // 检查URL是否已经是Cloudflare优化URL
+    if (url.includes('imgs.tangyiyi.dpdns.org/cdn-cgi/image')) {
+        return url;
+    }
+    
+    // 提取图片路径部分
+    let imagePath = url;
+    
+    // 处理不同格式的URL
+    if (url.includes('imgs.tangyiyi.dpdns.org')) {
+        // 从完整URL中提取路径
+        const match = url.match(/imgs\.tangyiyi\.dpdns\.org\/(.*)/);
+        if (match && match[1]) {
+            imagePath = match[1];
+        }
+    }
+    
+    // 生成Cloudflare优化URL
+    return `https://imgs.tangyiyi.dpdns.org/cdn-cgi/image/w=400,f=webp,quality=70,fit=contain/${imagePath}`;
 }
 
 function showToast(message) {
