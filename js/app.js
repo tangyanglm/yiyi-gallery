@@ -5,6 +5,10 @@ let searchQuery = '';
 
 let isSaving = false;
 
+// 绘本编辑相关变量
+let editBookCoverFile = null;
+let editBookPageFiles = [];
+
 // 标签颜色映射函数
 function getTagColor(tagId) {
     const colors = [
@@ -2420,10 +2424,45 @@ function setupEditBookModal() {
             }
             
             try {
-                await ApiService.updateImage(id, updates);
-                showToast('绘本更新成功！📚');
-                closeEditBookModal();
-                await renderBooksList();
+                // 绘本更新：使用新的API格式，一次上传多个文件
+                const formData = new FormData();
+                
+                // 添加封面文件（如果有）
+                if (editBookCoverFile) {
+                    formData.append('file', editBookCoverFile);
+                }
+                
+                // 添加页面文件
+                editBookPageFiles.forEach(file => {
+                    formData.append('file', file);
+                });
+                
+                // 添加其他参数
+                formData.append('title', title);
+                formData.append('description', description || '这是一个有趣的故事。');
+                formData.append('tags', JSON.stringify(checkedTags));
+                formData.append('type', 'book');
+                formData.append('id', id);
+                
+                // 添加页面文本
+                if (editBookPages.length > 0) {
+                    formData.append('pages', JSON.stringify(editBookPages.map(page => ({ text: page.text }))));
+                }
+                
+                // 发送请求
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    showToast('绘本更新成功！📚');
+                    closeEditBookModal();
+                    await renderBooksList();
+                } else {
+                    throw new Error(result.error || '更新失败');
+                }
             } catch (error) {
                 showToast('更新失败：' + error.message);
             } finally {
@@ -2438,7 +2477,9 @@ function handleEditAddPages(files) {
     files.forEach(file => {
         const reader = new FileReader();
         reader.onload = (e) => {
-            editBookPages.push({ image: e.target.result, text: '' });
+            // 只存储文件对象和预览URL，不存储base64编码
+            editBookPages.push({ file: file, preview: e.target.result, text: '' });
+            editBookPageFiles.push(file);
             updateEditBookPagesPreview();
         };
         reader.readAsDataURL(file);
@@ -2448,6 +2489,8 @@ function handleEditAddPages(files) {
 function handleEditBookCover(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
+        // 存储文件对象和预览URL，不存储base64编码
+        editBookCoverFile = file;
         editBookCoverUrl = e.target.result;
         const previewImg = document.getElementById('editBookCoverImg');
         const preview = document.getElementById('editBookCoverPreview');
@@ -2470,12 +2513,15 @@ async function openEditBookModal(id) {
     document.getElementById('editBookTitle').value = book.title;
     document.getElementById('editBookDescription').value = book.description || '';
     
-    editBookCoverUrl = '';
+    // 初始化变量
+    editBookCoverFile = null;
+    editBookCoverUrl = book.cover || book.imageUrl;
     editBookPages = JSON.parse(JSON.stringify(book.pages || []));
+    editBookPageFiles = [];
     
     const coverPreviewImg = document.getElementById('editBookCoverImg');
     const coverPreview = document.getElementById('editBookCoverPreview');
-    if (coverPreviewImg) coverPreviewImg.src = book.cover || book.imageUrl;
+    if (coverPreviewImg) coverPreviewImg.src = editBookCoverUrl;
     if (coverPreview) coverPreview.classList.remove('hidden');
     
     const tagContainer = document.getElementById('editBookTagCheckboxes');
@@ -2503,8 +2549,11 @@ function closeEditBookModal() {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     }
+    // 重置所有变量
+    editBookCoverFile = null;
     editBookCoverUrl = '';
     editBookPages = [];
+    editBookPageFiles = [];
 }
 
 function updateEditBookPagesPreview() {
@@ -2528,7 +2577,7 @@ function updateEditBookPagesPreview() {
             <div class="flex gap-4">
                 <div class="relative flex-shrink-0">
                     <div class="w-24 h-24 rounded-xl overflow-hidden border-2 border-gray-200 bg-gray-100">
-                        <img src="${page.image}" alt="Page ${index + 1}" class="w-full h-full object-cover">
+                        <img src="${page.preview || page.image}" alt="Page ${index + 1}" class="w-full h-full object-cover">
                     </div>
                     <div class="absolute -top-2 -left-2 w-6 h-6 bg-sky-blue text-white rounded-full flex items-center justify-center text-xs font-bold shadow">
                         ${index + 1}
@@ -2566,6 +2615,7 @@ function updateEditBookPageText(index, text) {
 
 function removeEditBookPage(index) {
     editBookPages.splice(index, 1);
+    editBookPageFiles.splice(index, 1);
     updateEditBookPagesPreview();
 }
 
@@ -2594,6 +2644,10 @@ function editHandleDrop(e) {
         
         const [movedItem] = editBookPages.splice(fromIndex, 1);
         editBookPages.splice(toIndex, 0, movedItem);
+        
+        // 同时更新文件数组的顺序
+        const [movedFile] = editBookPageFiles.splice(fromIndex, 1);
+        editBookPageFiles.splice(toIndex, 0, movedFile);
         
         updateEditBookPagesPreview();
     }
