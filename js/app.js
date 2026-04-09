@@ -63,7 +63,7 @@ async function getTags(type) {
 }
 
 // API基础URL
-const API_BASE = 'https://api.tangyiyi.dpdns.org/api';
+const API_BASE = 'http://127.0.0.1:8787/api';
 
 // 全局变量
 let addBookCoverUrl = '';
@@ -502,6 +502,19 @@ async function renderArtworkDetail(artwork) {
         tagsHtml += `<a href="artworks.html?tag=${tagId}" class="px-4 py-2 ${color} text-white rounded-full hover:underline">${name}</a>`;
     }
     
+    // 处理日期
+    let displayDate = artwork.date;
+    if (!displayDate && artwork.uploadTime) {
+        try {
+            const uploadTimeDate = new Date(artwork.uploadTime);
+            if (!isNaN(uploadTimeDate.getTime())) {
+                displayDate = uploadTimeDate.toISOString().split('T')[0];
+            }
+        } catch (error) {
+            console.error('Error parsing upload time:', error);
+        }
+    }
+    
     container.innerHTML = `
         <div class="relative">
             <img src="${artwork.image || artwork.imageUrl}" alt="${artwork.title}" 
@@ -512,9 +525,9 @@ async function renderArtworkDetail(artwork) {
         <div class="p-6 md:p-8">
             <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
                 <h1 class="text-2xl md:text-3xl font-bold text-grape-purple">${artwork.title}</h1>
-                <span class="bg-sunny-yellow/30 px-4 py-2 rounded-full text-grape-purple font-medium">
-                    📅 ${artwork.date}
-                </span>
+                ${displayDate ? `<span class="bg-sunny-yellow/30 px-4 py-2 rounded-full text-grape-purple font-medium">
+                    📅 ${displayDate}
+                </span>` : ''}
             </div>
             <div class="flex flex-wrap gap-2 mb-6">
                 ${tagsHtml}
