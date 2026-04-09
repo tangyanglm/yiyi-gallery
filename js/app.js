@@ -2443,13 +2443,15 @@ function setupEditBookModal() {
                     }
                     
                     // 添加封面文件（如果有）
-                    if (editBookCoverFile) {
+                    if (editBookCoverFile && editBookCoverFile !== undefined) {
                         formData.append('file', editBookCoverFile);
                     }
                     
                     // 添加页面文件
                     editBookPageFiles.forEach(file => {
-                        formData.append('file', file);
+                        if (file && file !== undefined) {
+                            formData.append('file', file);
+                        }
                     });
                     
                     // 发送请求
