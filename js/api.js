@@ -73,7 +73,19 @@ const ApiService = {
     
     async uploadImage(file, data) {
         const formData = new FormData();
-        formData.append('file', file);
+        
+        // 添加封面文件
+        if (file) {
+            formData.append('file', file);
+        }
+        
+        // 添加页面文件（如果有）
+        if (data.pageFiles && Array.isArray(data.pageFiles)) {
+            data.pageFiles.forEach(pageFile => {
+                formData.append('file', pageFile);
+            });
+        }
+        
         formData.append('title', data.title || '');
         formData.append('description', data.description || '');
         formData.append('tags', JSON.stringify(data.tags || []));

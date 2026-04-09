@@ -2758,50 +2758,16 @@ function setupAddBookModal() {
             };
             
             try {
-                // 绘本上传需要分步骤进行：先上传封面，再上传内容页
-                // 1. 上传封面
-                let coverUrl = addBookCoverUrl;
-                if (addBookCoverFile) {
-                    const coverResult = await ApiService.uploadImage(addBookCoverFile, {
-                        type: 'book'
-                    });
-                    
-                    if (coverResult.success) {
-                        coverUrl = coverResult.url;
-                    } else {
-                        throw new Error(coverResult.error || '封面上传失败');
-                    }
-                }
-                
-                // 2. 上传页面图片
-                const pageUrls = [];
-                for (let i = 0; i < addBookPageFiles.length; i++) {
-                    const file = addBookPageFiles[i];
-                    const pageResult = await ApiService.uploadImage(file, {
-                        type: 'book'
-                    });
-                    
-                    if (pageResult.success) {
-                        pageUrls.push(pageResult.url);
-                    } else {
-                        throw new Error(pageResult.error || `页面 ${i + 1} 上传失败`);
-                    }
-                }
-                
-                // 3. 构建完整的绘本数据
-                const bookData = {
+                // 绘本上传：使用新的API格式，一次上传多个文件
+                // 发送请求
+                const response = await ApiService.uploadImage(addBookCoverFile, {
                     title,
-                    cover: coverUrl,
                     description: description || '这是一个有趣的故事。',
-                    pages: addBookPages.map((page, index) => ({
-                        image: pageUrls[index],
-                        text: page.text
-                    })),
-                    tags: checkedTags
-                };
-                
-                // 4. 保存绘本数据
-                const response = await ApiService.post('/books', bookData);
+                    tags: checkedTags,
+                    type: 'book',
+                    pages: addBookPages.map(page => ({ text: page.text })),
+                    pageFiles: addBookPageFiles
+                });
                 
                 if (response.success) {
                     showToast('绘本添加成功！📚');
