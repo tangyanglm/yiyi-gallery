@@ -27,8 +27,6 @@ const ApiService = {
         };
         
         try {
-            console.log('请求URL:', url);
-            console.log('请求头:', mergedOptions.headers);  
             const response = await fetch(url, mergedOptions);
             return await response.json();
         } catch (error) {

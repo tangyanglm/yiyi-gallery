@@ -2424,8 +2424,10 @@ function setupEditBookModal() {
             }
             
             try {
-                // 绘本更新：根据是否有文件上传选择不同的请求格式
-                if (editBookCoverFile || editBookPageFiles.length > 0) {
+                // 检查是否有新的文件上传
+                const hasNewFiles = (editBookCoverFile && editBookCoverFile !== undefined) || editBookPageFiles.length > 0;
+                
+                if (hasNewFiles) {
                     // 带文件上传：使用multipart/form-data
                     const formData = new FormData();
                     
@@ -2470,12 +2472,16 @@ function setupEditBookModal() {
                     }
                 } else {
                     // 无文件上传：使用application/json
+                    // 构建包含完整页面信息的请求数据
                     const bookData = {
                         id,
                         title,
                         description: description || '这是一个有趣的故事。',
                         tags: checkedTags,
-                        pages: editBookPages
+                        pages: editBookPages.map(page => ({
+                            imageUrl: page.imageUrl || page.image, // 保留原始页面的图片URL
+                            text: page.text
+                        }))
                     };
                     
                     // 发送请求
