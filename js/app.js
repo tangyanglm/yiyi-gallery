@@ -63,7 +63,7 @@ async function getTags(type) {
 }
 
 // API基础URL
-const API_BASE = 'http://127.0.0.1:8787/api';
+const API_BASE = 'https://api.tangyiyi.dpdns.org/api';
 
 // 全局变量
 let addBookCoverUrl = '';

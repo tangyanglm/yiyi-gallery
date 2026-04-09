@@ -1,5 +1,5 @@
 const ApiService = {
-    API_BASE: 'http://127.0.0.1:8787/api',
+    API_BASE: 'https://api.tangyiyi.dpdns.org/api',
     
     // 通用请求方法
     async request(endpoint, options = {}) {
